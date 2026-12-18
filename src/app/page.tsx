@@ -19,20 +19,24 @@ import {
   achievements,
 } from "../data/portfolioData";
 import HeroSceneWrapper from "../components/three/HeroSceneWrapper";
+import { checkWebGLAvailable, isLowEndDevice } from "../hooks/useReducedMotion";
 import styles from "./styles/Home.module.css";
 
 const FeaturedWork = dynamic(() => import("../components/sections/FeaturedWork"));
 const SkillsParallax = dynamic(() => import("../components/sections/SkillsParallax"));
 const ExperienceTimeline = dynamic(() => import("../components/sections/ExperienceTimeline"));
+const AILabView = dynamic(() => import("../components/lab/AILabView"), { ssr: false });
 
 export default function Home() {
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [openBook, setOpenBook] = useState<number | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const [mobileCardIndex, setMobileCardIndex] = useState(0);
   const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
   const [tappedAchieve, setTappedAchieve] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"lab" | "classic">("classic");
+  const [labSupported, setLabSupported] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const preloaderRef = useRef<HTMLDivElement>(null);
@@ -149,6 +153,17 @@ export default function Home() {
 
   const bookColors = theme === "light" ? lightBookColors : darkBookColors;
 
+  // Default to Isometric 3D AI Lab on capable desktop browsers; Classic on mobile/weak/reduced-motion
+  useLayoutEffect(() => {
+    const mobile = window.innerWidth <= 768;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const supported = !mobile && !reduced && !isLowEndDevice() && checkWebGLAvailable();
+    setLabSupported(supported);
+    if (supported) {
+      setViewMode("lab");
+    }
+  }, []);
+
   // THEME EFFECT
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -168,6 +183,7 @@ export default function Home() {
   }, [openBook, closeBookModal]);
 
   useLayoutEffect(() => {
+    if (viewMode !== "classic") return;
     gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
     const isMobileViewport = window.innerWidth <= 768;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -496,7 +512,7 @@ export default function Home() {
         link.removeEventListener("mouseleave", onLeave);
       });
     };
-  }, []);
+  }, [viewMode]);
 
   // Render a single book on the shelf
   const renderBook = (proj: typeof aiProjects[0], globalIdx: number) => {
@@ -557,6 +573,30 @@ export default function Home() {
   // Active project for modal
   const combinedProjects = [...aiProjects, ...systemsProjects];
   const activeProject = openBook !== null ? combinedProjects[openBook] : null;
+
+  const switchToClassic = useCallback((targetSection?: string) => {
+    setViewMode("classic");
+    if (targetSection) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          const el = document.getElementById(targetSection);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth" });
+          }
+        }, 80);
+      });
+    }
+  }, []);
+
+  if (viewMode === "lab") {
+    return (
+      <AILabView
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+        onSwitchToClassic={switchToClassic}
+      />
+    );
+  }
 
   return (
     <div ref={containerRef} className={styles.main}>
@@ -1131,6 +1171,16 @@ export default function Home() {
 
           </div>
         </div>
+      )}
+      {labSupported && (
+        <button
+          type="button"
+          className={styles.enterLabFab}
+          onClick={() => setViewMode("lab")}
+          aria-label="Enter 3D AI Lab"
+        >
+          3D AI Lab ↗
+        </button>
       )}
     </div>
   );
