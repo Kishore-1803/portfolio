@@ -191,7 +191,6 @@ export default function Home() {
       gsap.ticker.lagSmoothing(0);
     }
 
-    let belowFoldTimer: ReturnType<typeof setTimeout> | undefined;
     let belowFoldInited = false;
     let belowFoldCtx: gsap.Context | null = null;
     let removeTriggerListeners: (() => void) | undefined;
@@ -398,12 +397,11 @@ export default function Home() {
         });
       }
 
-      // Lazily register below-the-fold ScrollTriggers on first scroll/pointerdown (3s fallback)
+      // Lazily register below-the-fold ScrollTriggers on first scroll/pointerdown
       const initBelowFoldTriggers = () => {
         if (belowFoldInited || prefersReduced) return;
         belowFoldInited = true;
         removeTriggerListeners?.();
-        if (belowFoldTimer !== undefined) clearTimeout(belowFoldTimer);
 
         // Batch DOM queries before GSAP writes to avoid layout thrash
         const revealEls = !isMobileViewport ? gsap.utils.toArray<HTMLElement>(`.${styles.revealText}`) : [];
@@ -470,11 +468,12 @@ export default function Home() {
         const onInteract = () => initBelowFoldTriggers();
         window.addEventListener("scroll", onInteract, { passive: true, once: true });
         window.addEventListener("pointerdown", onInteract, { passive: true, once: true });
+        window.addEventListener("touchstart", onInteract, { passive: true, once: true });
         removeTriggerListeners = () => {
           window.removeEventListener("scroll", onInteract);
           window.removeEventListener("pointerdown", onInteract);
+          window.removeEventListener("touchstart", onInteract);
         };
-        belowFoldTimer = setTimeout(initBelowFoldTriggers, 3000);
       }
 
     }, containerRef);
@@ -495,7 +494,6 @@ export default function Home() {
     return () => {
       if (updateLenis) gsap.ticker.remove(updateLenis);
       lenis?.destroy();
-      if (belowFoldTimer !== undefined) clearTimeout(belowFoldTimer);
       removeTriggerListeners?.();
       belowFoldCtx?.revert();
       ctx.revert();

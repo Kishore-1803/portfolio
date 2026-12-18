@@ -70,7 +70,8 @@ export default function HeroSceneWrapper({ theme }: HeroSceneWrapperProps) {
   useEffect(() => {
     const isLow = isLowEndDevice();
     setLowEnd(isLow);
-    const available = !isLow && checkWebGLAvailable();
+    const mobileViewport = window.innerWidth <= 768;
+    const available = !isLow && !mobileViewport && checkWebGLAvailable();
     setWebglReady(available);
     if (!available) return;
 
@@ -120,7 +121,7 @@ export default function HeroSceneWrapper({ theme }: HeroSceneWrapperProps) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  const showFallback = reducedMotion || lowEnd || webglReady === false;
+  const showFallback = reducedMotion || lowEnd || isMobile || webglReady === false;
 
   return (
     <div ref={containerRef} className={styles.heroCanvasLayer} aria-hidden="true">

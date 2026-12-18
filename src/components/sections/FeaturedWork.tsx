@@ -20,18 +20,17 @@ export default function FeaturedWork() {
 
     let ctx: gsap.Context | null = null;
     let inited = false;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
 
     const cleanupListeners = () => {
       window.removeEventListener("scroll", onInteract);
       window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("touchstart", onInteract);
     };
 
     const init = () => {
       if (inited) return;
       inited = true;
       cleanupListeners();
-      if (timerId !== undefined) clearTimeout(timerId);
 
       const cards = gsap.utils.toArray<HTMLElement>(`.${styles.featuredCard}`);
       const cardImgs = isMobile
@@ -85,11 +84,10 @@ export default function FeaturedWork() {
 
     window.addEventListener("scroll", onInteract, { passive: true, once: true });
     window.addEventListener("pointerdown", onInteract, { passive: true, once: true });
-    timerId = setTimeout(init, 3000);
+    window.addEventListener("touchstart", onInteract, { passive: true, once: true });
 
     return () => {
       cleanupListeners();
-      if (timerId !== undefined) clearTimeout(timerId);
       ctx?.revert();
     };
   }, [reducedMotion]);
