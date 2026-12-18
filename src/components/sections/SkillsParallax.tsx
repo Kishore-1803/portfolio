@@ -83,50 +83,63 @@ export default function SkillsParallax() {
     const isMobile = window.innerWidth <= 768;
 
     let ctx: gsap.Context | null = null;
-    const init = () => {
-      ctx = gsap.context(() => {
-        gsap.utils
-          .toArray<HTMLElement>(`.${styles.skillCategory}`)
-          .forEach((el, idx) => {
-            gsap.from(el, {
-              scrollTrigger: { trigger: el, start: "top 86%" },
-              y: 32,
-              opacity: 0,
-              duration: 0.65,
-              ease: "power3.out",
-            });
+    let inited = false;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
 
-            if (!isMobile) {
-              const depthOffset = (idx % 3 - 1) * 14;
-              if (depthOffset !== 0) {
-                gsap.to(el, {
-                  y: depthOffset,
-                  ease: "none",
-                  scrollTrigger: {
-                    trigger: el,
-                    start: "top bottom",
-                    end: "bottom top",
-                    scrub: true,
-                  },
-                });
-              }
-            }
-          });
-      }, sectionRef);
+    const cleanupListeners = () => {
+      window.removeEventListener("scroll", onInteract);
+      window.removeEventListener("pointerdown", onInteract);
     };
 
-    let idleId: number | undefined;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
-    if ("requestIdleCallback" in window) {
-      idleId = window.requestIdleCallback(init, { timeout: 600 });
-    } else {
-      timerId = setTimeout(init, 200);
+    const init = () => {
+      if (inited) return;
+      inited = true;
+      cleanupListeners();
+      if (timerId !== undefined) clearTimeout(timerId);
+
+      const categories = gsap.utils.toArray<HTMLElement>(`.${styles.skillCategory}`);
+
+      ctx = gsap.context(() => {
+        categories.forEach((el, idx) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: el, start: "top 86%" },
+            y: 32,
+            opacity: 0,
+            duration: 0.65,
+            ease: "power3.out",
+          });
+
+          if (!isMobile) {
+            const depthOffset = (idx % 3 - 1) * 14;
+            if (depthOffset !== 0) {
+              gsap.to(el, {
+                y: depthOffset,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: el,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: true,
+                },
+              });
+            }
+          }
+        });
+      }, sectionRef);
+
+      ScrollTrigger.refresh();
+    };
+
+    function onInteract() {
+      init();
     }
 
+    window.addEventListener("scroll", onInteract, { passive: true, once: true });
+    window.addEventListener("pointerdown", onInteract, { passive: true, once: true });
+    timerId = setTimeout(init, 3000);
+
     return () => {
-      if (idleId !== undefined && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
+      cleanupListeners();
       if (timerId !== undefined) clearTimeout(timerId);
       ctx?.revert();
     };

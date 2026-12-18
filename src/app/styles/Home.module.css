@@ -2298,10 +2298,20 @@
   .aboutSection,
   .skillsSection,
   .experienceSection,
+  .featuredSection,
   .bookshelfSection,
   .awardsSection,
   .contactSection {
     padding: 10vh 5vw;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
+  }
+
+  .mobileOverlay,
+  .featuredBadge,
+  .bookModal {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   /* ABOUT */

@@ -168,22 +168,33 @@ export default function Home() {
 
   useLayoutEffect(() => {
     gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+    const isMobileViewport = window.innerWidth <= 768;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-    });
+    let lenis: Lenis | null = null;
+    let updateLenis: ((time: number) => void) | null = null;
+    if (!isMobileViewport && !prefersReduced) {
+      lenis = new Lenis({
+        duration: 1.2,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: 'vertical',
+        gestureOrientation: 'vertical',
+        smoothWheel: true,
+      });
 
-    // Single rAF loop: GSAP ticker drives Lenis and ScrollTrigger together
-    lenis.on('scroll', ScrollTrigger.update);
-    const updateLenis = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(updateLenis);
-    gsap.ticker.lagSmoothing(0);
+      // Single rAF loop: GSAP ticker drives Lenis and ScrollTrigger together
+      lenis.on('scroll', ScrollTrigger.update);
+      updateLenis = (time: number) => {
+        lenis?.raf(time * 1000);
+      };
+      gsap.ticker.add(updateLenis);
+      gsap.ticker.lagSmoothing(0);
+    }
+
+    let belowFoldTimer: ReturnType<typeof setTimeout> | undefined;
+    let belowFoldInited = false;
+    let belowFoldCtx: gsap.Context | null = null;
+    let removeTriggerListeners: (() => void) | undefined;
 
     const ctx = gsap.context(() => {
       let introSeen = false;
@@ -198,7 +209,6 @@ export default function Home() {
       }
 
       // --- Preloader: QR Business Card Intro ---
-      const isMobileViewport = window.innerWidth <= 768;
       const qrCard = qrCardRef.current;
       const qrCode = qrCodeRef.current;
       const scanLine = scanLineRef.current;
@@ -388,55 +398,83 @@ export default function Home() {
         });
       }
 
-      // Lazily register below-the-fold ScrollTriggers after first paint/idle
+      // Lazily register below-the-fold ScrollTriggers on first scroll/pointerdown (3s fallback)
       const initBelowFoldTriggers = () => {
-        if (!isMobileViewport) {
-          gsap.utils.toArray(`.${styles.revealText}`).forEach((el: any) => {
+        if (belowFoldInited || prefersReduced) return;
+        belowFoldInited = true;
+        removeTriggerListeners?.();
+        if (belowFoldTimer !== undefined) clearTimeout(belowFoldTimer);
+
+        // Batch DOM queries before GSAP writes to avoid layout thrash
+        const revealEls = !isMobileViewport ? gsap.utils.toArray<HTMLElement>(`.${styles.revealText}`) : [];
+        const bioEl = document.querySelector<HTMLElement>(`.${styles.bioText}`);
+        const statsGridEl = document.querySelector<HTMLElement>(`.${styles.statsGrid}`);
+        const statEls = gsap.utils.toArray<HTMLElement>(`.${styles.statItem}`);
+        const expEls = gsap.utils.toArray<HTMLElement>(`.${styles.expItem}`);
+        const shelfEls = gsap.utils.toArray<HTMLElement>(`.${styles.shelf}`);
+        const bookEls = gsap.utils.toArray<HTMLElement>(`.${styles.bookContainer}`).map((el) => ({
+          el,
+          shelf: el.closest(`.${styles.shelf}`),
+        }));
+
+        belowFoldCtx = gsap.context(() => {
+          revealEls.forEach((el) => {
             gsap.from(el, {
               scrollTrigger: { trigger: el, start: "top 85%", end: "top 60%", scrub: true },
               opacity: 0.1, y: 20
             });
           });
-        }
 
-        gsap.from(`.${styles.bioText}`, {
-          scrollTrigger: { trigger: `.${styles.bioText}`, start: "top 85%" },
-          y: 40, opacity: 0, duration: 0.8, ease: "power3.out"
-        });
+          if (bioEl) {
+            gsap.from(bioEl, {
+              scrollTrigger: { trigger: bioEl, start: "top 85%" },
+              y: 40, opacity: 0, duration: 0.8, ease: "power3.out"
+            });
+          }
 
-        gsap.utils.toArray(`.${styles.statItem}`).forEach((el: any, i) => {
-          gsap.from(el, {
-            scrollTrigger: { trigger: `.${styles.statsGrid}`, start: "top 85%" },
-            y: 30, opacity: 0, duration: 0.6, delay: i * 0.08, ease: "back.out(1.7)"
+          if (statsGridEl) {
+            statEls.forEach((el, i) => {
+              gsap.from(el, {
+                scrollTrigger: { trigger: statsGridEl, start: "top 85%" },
+                y: 30, opacity: 0, duration: 0.6, delay: i * 0.08, ease: "back.out(1.7)"
+              });
+            });
+          }
+
+          expEls.forEach((el) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: el, start: "top 85%" },
+              x: -36, opacity: 0, duration: 0.7, ease: "power3.out"
+            });
           });
-        });
 
-        gsap.utils.toArray(`.${styles.expItem}`).forEach((el: any) => {
-          gsap.from(el, {
-            scrollTrigger: { trigger: el, start: "top 85%" },
-            x: -36, opacity: 0, duration: 0.7, ease: "power3.out"
+          bookEls.forEach(({ el, shelf }, i) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: shelf, start: "top 85%" },
+              y: 45, opacity: 0, duration: 0.6, delay: (i % 7) * 0.06, ease: "back.out(1.2)"
+            });
           });
-        });
 
-        gsap.utils.toArray(`.${styles.bookContainer}`).forEach((el: any, i) => {
-          gsap.from(el, {
-            scrollTrigger: { trigger: el.closest(`.${styles.shelf}`), start: "top 85%" },
-            y: 45, opacity: 0, duration: 0.6, delay: (i % 7) * 0.06, ease: "back.out(1.2)"
+          shelfEls.forEach((el) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: el, start: "top 90%" },
+              opacity: 0, y: 30, duration: 0.7, ease: "power3.out"
+            });
           });
-        });
+        }, containerRef);
 
-        gsap.utils.toArray(`.${styles.shelf}`).forEach((el: any) => {
-          gsap.from(el, {
-            scrollTrigger: { trigger: el, start: "top 90%" },
-            opacity: 0, y: 30, duration: 0.7, ease: "power3.out"
-          });
-        });
+        ScrollTrigger.refresh();
       };
 
-      if ("requestIdleCallback" in window) {
-        window.requestIdleCallback(initBelowFoldTriggers, { timeout: 600 });
-      } else {
-        setTimeout(initBelowFoldTriggers, 200);
+      if (!prefersReduced) {
+        const onInteract = () => initBelowFoldTriggers();
+        window.addEventListener("scroll", onInteract, { passive: true, once: true });
+        window.addEventListener("pointerdown", onInteract, { passive: true, once: true });
+        removeTriggerListeners = () => {
+          window.removeEventListener("scroll", onInteract);
+          window.removeEventListener("pointerdown", onInteract);
+        };
+        belowFoldTimer = setTimeout(initBelowFoldTriggers, 3000);
       }
 
     }, containerRef);
@@ -455,8 +493,11 @@ export default function Home() {
     });
 
     return () => {
-      gsap.ticker.remove(updateLenis);
-      lenis.destroy();
+      if (updateLenis) gsap.ticker.remove(updateLenis);
+      lenis?.destroy();
+      if (belowFoldTimer !== undefined) clearTimeout(belowFoldTimer);
+      removeTriggerListeners?.();
+      belowFoldCtx?.revert();
       ctx.revert();
       window.removeEventListener("mousemove", moveCursor);
       links.forEach(link => {

@@ -19,9 +19,30 @@ export default function FeaturedWork() {
     const isMobile = window.innerWidth <= 768;
 
     let ctx: gsap.Context | null = null;
+    let inited = false;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+
+    const cleanupListeners = () => {
+      window.removeEventListener("scroll", onInteract);
+      window.removeEventListener("pointerdown", onInteract);
+    };
+
     const init = () => {
+      if (inited) return;
+      inited = true;
+      cleanupListeners();
+      if (timerId !== undefined) clearTimeout(timerId);
+
+      const cards = gsap.utils.toArray<HTMLElement>(`.${styles.featuredCard}`);
+      const cardImgs = isMobile
+        ? []
+        : cards.map((card) => ({
+            card,
+            img: card.querySelector(`.${styles.featuredImage}`),
+          }));
+
       ctx = gsap.context(() => {
-        gsap.utils.toArray<HTMLElement>(`.${styles.featuredCard}`).forEach((card, i) => {
+        cards.forEach((card, i) => {
           gsap.from(card, {
             scrollTrigger: {
               trigger: card,
@@ -33,42 +54,41 @@ export default function FeaturedWork() {
             delay: (i % 4) * 0.08,
             ease: "power3.out",
           });
+        });
 
-          if (!isMobile) {
-            const img = card.querySelector(`.${styles.featuredImage}`);
-            if (img) {
-              gsap.fromTo(
-                img,
-                { yPercent: -6 },
-                {
-                  yPercent: 6,
-                  ease: "none",
-                  scrollTrigger: {
-                    trigger: card,
-                    start: "top bottom",
-                    end: "bottom top",
-                    scrub: true,
-                  },
-                }
-              );
-            }
+        cardImgs.forEach(({ card, img }) => {
+          if (img) {
+            gsap.fromTo(
+              img,
+              { yPercent: -6 },
+              {
+                yPercent: 6,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: card,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: true,
+                },
+              }
+            );
           }
         });
       }, sectionRef);
+
+      ScrollTrigger.refresh();
     };
 
-    let idleId: number | undefined;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
-    if ("requestIdleCallback" in window) {
-      idleId = window.requestIdleCallback(init, { timeout: 600 });
-    } else {
-      timerId = setTimeout(init, 200);
+    function onInteract() {
+      init();
     }
 
+    window.addEventListener("scroll", onInteract, { passive: true, once: true });
+    window.addEventListener("pointerdown", onInteract, { passive: true, once: true });
+    timerId = setTimeout(init, 3000);
+
     return () => {
-      if (idleId !== undefined && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
+      cleanupListeners();
       if (timerId !== undefined) clearTimeout(timerId);
       ctx?.revert();
     };
