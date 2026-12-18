@@ -18,6 +18,7 @@ import {
   experience,
   achievements,
 } from "../data/portfolioData";
+import HeroSceneWrapper from "../components/three/HeroSceneWrapper";
 import styles from "./styles/Home.module.css";
 
 export default function Home() {
@@ -724,6 +725,7 @@ export default function Home() {
       </div>
 
       <header className={styles.heroSection}>
+        <HeroSceneWrapper theme={theme} />
         <div className={styles.heroContent}>
           <p className={styles.heroIntro}>KISHORE BALAJI • AI &amp; FULL-STACK ENGINEER</p>
           <div className={styles.heroTextWrapper}>
