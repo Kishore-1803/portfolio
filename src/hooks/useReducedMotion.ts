@@ -34,10 +34,20 @@ export function checkWebGLAvailable(): boolean {
   if (typeof window === "undefined") return false;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext("webgl2") || canvas.getContext("webgl"))
-    );
+    const gl = (canvas.getContext("webgl2") ||
+      canvas.getContext("webgl")) as WebGLRenderingContext | null;
+    if (!gl) return false;
+
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    if (debugInfo) {
+      const renderer = String(
+        gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || ""
+      );
+      if (/swiftshader|llvmpipe|software|microsoft basic render/i.test(renderer)) {
+        return false;
+      }
+    }
+    return true;
   } catch {
     return false;
   }

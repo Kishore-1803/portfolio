@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useLayoutEffect, useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
@@ -18,9 +19,10 @@ import {
   achievements,
 } from "../data/portfolioData";
 import HeroSceneWrapper from "../components/three/HeroSceneWrapper";
-import FeaturedWork from "../components/sections/FeaturedWork";
-import SkillsParallax from "../components/sections/SkillsParallax";
 import styles from "./styles/Home.module.css";
+
+const FeaturedWork = dynamic(() => import("../components/sections/FeaturedWork"));
+const SkillsParallax = dynamic(() => import("../components/sections/SkillsParallax"));
 
 export default function Home() {
   const [theme, setTheme] = useState("dark");
