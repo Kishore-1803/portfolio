@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import {
   checkWebGLAvailable,
+  isLowEndDevice,
   useIsMobile,
   useReducedMotion,
 } from "../../hooks/useReducedMotion";
@@ -61,12 +62,15 @@ export default function HeroSceneWrapper({ theme }: HeroSceneWrapperProps) {
   const reducedMotion = useReducedMotion();
   const isMobile = useIsMobile();
   const [webglReady, setWebglReady] = useState<boolean | null>(null);
+  const [lowEnd, setLowEnd] = useState(false);
   const [shouldLoad3D, setShouldLoad3D] = useState(false);
   const [isInView, setIsInView] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(true);
 
   useEffect(() => {
-    const available = checkWebGLAvailable();
+    const isLow = isLowEndDevice();
+    setLowEnd(isLow);
+    const available = !isLow && checkWebGLAvailable();
     setWebglReady(available);
     if (!available) return;
 
@@ -116,7 +120,7 @@ export default function HeroSceneWrapper({ theme }: HeroSceneWrapperProps) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  const showFallback = reducedMotion || webglReady === false;
+  const showFallback = reducedMotion || lowEnd || webglReady === false;
 
   return (
     <div ref={containerRef} className={styles.heroCanvasLayer} aria-hidden="true">

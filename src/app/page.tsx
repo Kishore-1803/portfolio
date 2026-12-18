@@ -19,6 +19,7 @@ import {
   achievements,
 } from "../data/portfolioData";
 import HeroSceneWrapper from "../components/three/HeroSceneWrapper";
+import FeaturedWork from "../components/sections/FeaturedWork";
 import styles from "./styles/Home.module.css";
 
 export default function Home() {
@@ -164,6 +165,8 @@ export default function Home() {
   }, [openBook, closeBookModal]);
 
   useLayoutEffect(() => {
+    gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+
     const lenis = new Lenis({
       duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -171,14 +174,14 @@ export default function Home() {
       gestureOrientation: 'vertical',
       smoothWheel: true,
     });
-    const raf = (time: number) => {
-      lenis.raf(time);
-      ScrollTrigger.update();
-      requestAnimationFrame(raf);
-    };
-    requestAnimationFrame(raf);
 
-    gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+    // Single rAF loop: GSAP ticker drives Lenis and ScrollTrigger together
+    lenis.on('scroll', ScrollTrigger.update);
+    const updateLenis = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(updateLenis);
+    gsap.ticker.lagSmoothing(0);
 
     const ctx = gsap.context(() => {
       let introSeen = false;
@@ -193,11 +196,12 @@ export default function Home() {
       }
 
       // --- Preloader: QR Business Card Intro ---
+      const isMobileViewport = window.innerWidth <= 768;
       const qrCard = qrCardRef.current;
       const qrCode = qrCodeRef.current;
       const scanLine = scanLineRef.current;
       const nameReveal = nameRevealRef.current;
-      const qrModules = gsap.utils.toArray(`.${styles.qrModule}`);
+      const qrRings = gsap.utils.toArray(`.${styles.qrRing}`);
       const nameLetters = gsap.utils.toArray(`.${styles.nameLetter}`);
 
       // Initial states
@@ -206,7 +210,7 @@ export default function Home() {
       gsap.set(qrCode, { xPercent: -50, yPercent: -50, transformPerspective: 1200 });
       gsap.set(nameReveal, { opacity: 0 });
       gsap.set(nameLetters, { opacity: 0, y: 30, scale: 0.5 });
-      gsap.set(qrModules, { opacity: 0 });
+      gsap.set(qrRings, { opacity: 0 });
 
       const tl = gsap.timeline({
         onComplete: () => {
@@ -229,15 +233,11 @@ export default function Home() {
         ease: "power3.out",
       }, 0)
 
-      // Step 2: QR code modules populate in a wave pattern
-      .to(qrModules, {
+      // Step 2: QR code concentric rings populate in a wave pattern
+      .to(qrRings, {
         opacity: 1,
-        duration: 0.02,
-        stagger: {
-          each: 0.0008,
-          from: "center",
-          grid: "auto",
-        },
+        duration: 0.08,
+        stagger: 0.025,
         ease: "none",
       }, 0.1)
 
@@ -311,7 +311,7 @@ export default function Home() {
       .to(nameReveal, {
         scale: 2.5,
         opacity: 0,
-        filter: 'blur(16px)',
+        ...(isMobileViewport ? {} : { filter: 'blur(16px)' }),
         duration: 0.32,
         ease: "power3.in",
       }, 1.55)
@@ -337,16 +337,14 @@ export default function Home() {
         ease: "power3.out",
       }, "-=0.6")
 
-      // "HELLO WORLD." wrapper — dramatic scale + blur entrance
-      // (Targets the WRAPPER, not the h1, to avoid conflict with the scroll trigger on h1)
+      // "PRODUCTION AI & WEB SYSTEMS." wrapper — skip blur filter on mobile
       .from(`.${styles.heroTextWrapper}`, {
         scale: 0.3,
         opacity: 0,
         y: 60,
-        filter: 'blur(20px)',
+        ...(isMobileViewport ? {} : { filter: 'blur(20px)', clearProps: "filter" }),
         duration: 1.4,
         ease: "expo.out",
-        clearProps: "filter",
       }, "-=0.5")
 
       // Corner marks expand outward from center
@@ -380,59 +378,71 @@ export default function Home() {
         tl.play();
       }
 
-      // ── Scroll-based parallax on HELLO WORLD (retained) ──
-      gsap.to(heroTextRef.current, {
-        scrollTrigger: { trigger: document.body, start: "top top", end: "100vh top", scrub: 1 },
-        y: -150, opacity: 0, scale: 1.1
-      });
-
-      gsap.utils.toArray(`.${styles.revealText}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 85%", end: "top 60%", scrub: true },
-          opacity: 0.1, y: 20
+      // ── Scroll-based parallax (desktop only; skip scrub parallax on mobile) ──
+      if (!isMobileViewport) {
+        gsap.to(heroTextRef.current, {
+          scrollTrigger: { trigger: document.body, start: "top top", end: "100vh top", scrub: 1 },
+          y: -150, opacity: 0, scale: 1.1
         });
-      });
+      }
 
-      gsap.from(`.${styles.bioText}`, {
-        scrollTrigger: { trigger: `.${styles.bioText}`, start: "top 85%" },
-        y: 40, opacity: 0, duration: 1, ease: "power3.out"
-      });
+      // Lazily register below-the-fold ScrollTriggers after first paint/idle
+      const initBelowFoldTriggers = () => {
+        if (!isMobileViewport) {
+          gsap.utils.toArray(`.${styles.revealText}`).forEach((el: any) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: el, start: "top 85%", end: "top 60%", scrub: true },
+              opacity: 0.1, y: 20
+            });
+          });
+        }
 
-      gsap.utils.toArray(`.${styles.statItem}`).forEach((el: any, i) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: `.${styles.statsGrid}`, start: "top 85%" },
-          y: 40, opacity: 0, duration: 0.8, delay: i * 0.1, ease: "back.out(1.7)"
+        gsap.from(`.${styles.bioText}`, {
+          scrollTrigger: { trigger: `.${styles.bioText}`, start: "top 85%" },
+          y: 40, opacity: 0, duration: 0.8, ease: "power3.out"
         });
-      });
 
-      gsap.utils.toArray(`.${styles.skillCategory}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 85%" },
-          y: 50, opacity: 0, duration: 1, ease: "power3.out"
+        gsap.utils.toArray(`.${styles.statItem}`).forEach((el: any, i) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: `.${styles.statsGrid}`, start: "top 85%" },
+            y: 30, opacity: 0, duration: 0.6, delay: i * 0.08, ease: "back.out(1.7)"
+          });
         });
-      });
 
-      gsap.utils.toArray(`.${styles.expItem}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 85%" },
-          x: -50, opacity: 0, duration: 1, ease: "power3.out"
+        gsap.utils.toArray(`.${styles.skillCategory}`).forEach((el: any) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: el, start: "top 85%" },
+            y: 36, opacity: 0, duration: 0.7, ease: "power3.out"
+          });
         });
-      });
 
-      // Books stagger in
-      gsap.utils.toArray(`.${styles.bookContainer}`).forEach((el: any, i) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el.closest(`.${styles.shelf}`), start: "top 85%" },
-          y: 60, opacity: 0, duration: 0.7, delay: (i % 7) * 0.08, ease: "back.out(1.2)"
+        gsap.utils.toArray(`.${styles.expItem}`).forEach((el: any) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: el, start: "top 85%" },
+            x: -36, opacity: 0, duration: 0.7, ease: "power3.out"
+          });
         });
-      });
 
-      gsap.utils.toArray(`.${styles.shelf}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 90%" },
-          opacity: 0, y: 40, duration: 1, ease: "power3.out"
+        gsap.utils.toArray(`.${styles.bookContainer}`).forEach((el: any, i) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: el.closest(`.${styles.shelf}`), start: "top 85%" },
+            y: 45, opacity: 0, duration: 0.6, delay: (i % 7) * 0.06, ease: "back.out(1.2)"
+          });
         });
-      });
+
+        gsap.utils.toArray(`.${styles.shelf}`).forEach((el: any) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: el, start: "top 90%" },
+            opacity: 0, y: 30, duration: 0.7, ease: "power3.out"
+          });
+        });
+      };
+
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(initBelowFoldTriggers, { timeout: 600 });
+      } else {
+        setTimeout(initBelowFoldTriggers, 200);
+      }
 
     }, containerRef);
 
@@ -450,6 +460,7 @@ export default function Home() {
     });
 
     return () => {
+      gsap.ticker.remove(updateLenis);
       lenis.destroy();
       ctx.revert();
       window.removeEventListener("mousemove", moveCursor);
@@ -541,41 +552,35 @@ export default function Home() {
           {/* Scan line overlay */}
           <div ref={scanLineRef} className={styles.qrScanLine}></div>
 
-          {/* QR code pattern — rendered as a CSS grid of small modules */}
-          <div className={styles.qrGrid}>
+          {/* QR code pattern — single SVG grouped into 6 concentric rings */}
+          <svg viewBox="0 0 25 25" className={styles.qrGridSvg} aria-hidden="true">
             {(() => {
-              // Generate a realistic-looking QR code pattern
               const size = 25;
               const grid: boolean[][] = Array.from({ length: size }, () =>
                 Array.from({ length: size }, () => false)
               );
 
-              // Helper to fill a finder pattern at (r,c)
               const fillFinder = (r: number, c: number) => {
                 for (let i = 0; i < 7; i++) {
                   for (let j = 0; j < 7; j++) {
                     if (i === 0 || i === 6 || j === 0 || j === 6) grid[r + i][c + j] = true;
                     else if (i >= 2 && i <= 4 && j >= 2 && j <= 4) grid[r + i][c + j] = true;
-                    else grid[r + i][c + j] = false;
                   }
                 }
               };
 
-              fillFinder(0, 0);       // Top-left
-              fillFinder(0, size - 7); // Top-right
-              fillFinder(size - 7, 0); // Bottom-left
+              fillFinder(0, 0);
+              fillFinder(0, size - 7);
+              fillFinder(size - 7, 0);
 
-              // Timing patterns
               for (let i = 8; i < size - 8; i++) {
                 grid[6][i] = i % 2 === 0;
                 grid[i][6] = i % 2 === 0;
               }
 
-              // Fill random data modules (avoiding finder areas)
               const isFinderArea = (r: number, c: number) =>
                 (r < 9 && c < 9) || (r < 9 && c >= size - 8) || (r >= size - 8 && c < 9);
 
-              // Seed-based pseudo-random for deterministic pattern
               let seed = 42;
               const rand = () => { seed = (seed * 16807 + 0) % 2147483647; return seed / 2147483647; };
 
@@ -587,28 +592,34 @@ export default function Home() {
                 }
               }
 
-              // Alignment pattern at (size-9, size-9)
               const ar = size - 9; const ac = size - 9;
               for (let i = -2; i <= 2; i++) {
                 for (let j = -2; j <= 2; j++) {
                   const rr = ar + i; const cc = ac + j;
                   if (rr >= 0 && rr < size && cc >= 0 && cc < size) {
-                    if (Math.abs(i) === 2 || Math.abs(j) === 2 || (i === 0 && j === 0)) grid[rr][cc] = true;
-                    else grid[rr][cc] = false;
+                    grid[rr][cc] = Math.abs(i) === 2 || Math.abs(j) === 2 || (i === 0 && j === 0);
                   }
                 }
               }
 
-              return grid.flatMap((row, ri) =>
-                row.map((filled, ci) => (
-                  <div
-                    key={`${ri}-${ci}`}
-                    className={`${styles.qrModule} ${filled ? styles.qrModuleFilled : ''}`}
-                  />
-                ))
-              );
+              const rings: string[] = ["", "", "", "", "", ""];
+              const center = 12;
+              for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                  if (!grid[r][c]) continue;
+                  const dist = Math.max(Math.abs(r - center), Math.abs(c - center));
+                  const ringIdx = Math.min(5, Math.floor(dist / 2.2));
+                  rings[ringIdx] += `M${c + 0.08} ${r + 0.08}h0.84v0.84h-0.84z`;
+                }
+              }
+
+              return rings.map((d, idx) => (
+                <g key={idx} className={styles.qrRing}>
+                  {d && <path d={d} fill="#c8aa64" />}
+                </g>
+              ));
             })()}
-          </div>
+          </svg>
         </div>
 
         {/* Name reveal — appears after QR zoom */}
@@ -821,6 +832,9 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {/* FEATURED WORK */}
+      <FeaturedWork />
 
       {/* PROJECTS */}
       <section id="work" className={styles.bookshelfSection} ref={bookshelfRef}>

@@ -42,3 +42,13 @@ export function checkWebGLAvailable(): boolean {
     return false;
   }
 }
+
+export function isLowEndDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const cores = navigator.hardwareConcurrency;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return (
+    (typeof cores === "number" && cores <= 4) ||
+    (typeof mem === "number" && mem <= 4)
+  );
+}

@@ -132,25 +132,15 @@
   border-radius: 2px;
 }
 
-/* QR Grid — 25x25 CSS grid */
-.qrGrid {
-  display: grid;
-  grid-template-columns: repeat(25, 1fr);
-  grid-template-rows: repeat(25, 1fr);
+/* QR Grid — single SVG */
+.qrGridSvg {
   width: 100%;
   height: 100%;
-  gap: 1px;
+  display: block;
 }
 
-.qrModule {
-  border-radius: 1px;
-  background: transparent;
-  transition: background 0.1s ease;
-}
-
-.qrModuleFilled {
-  background: #c8aa64;
-  box-shadow: 0 0 2px rgba(200, 170, 100, 0.3);
+.qrRing {
+  will-change: opacity;
 }
 
 .qrCardTagline {
@@ -991,6 +981,154 @@
 /* ═══════════════════════════════════════════════════
    BOOKSHELF SECTION — 3D Book Open
    ═══════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════
+   FEATURED WORK SECTION
+   ═══════════════════════════════════════ */
+.featuredSection {
+  padding: 12vh 5vw 6vh;
+  position: relative;
+  z-index: 10;
+}
+
+.featuredGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.featuredCard {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-dim);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.featuredCard:hover {
+  transform: translateY(-6px);
+  border-color: var(--accent-cyan);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.featuredImageWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #0a0a0f;
+}
+
+.featuredImage {
+  object-fit: cover;
+  transform: scale(1.12);
+  will-change: transform;
+}
+
+.featuredImageOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, rgba(5, 5, 5, 0.72) 100%);
+  pointer-events: none;
+}
+
+.featuredBadge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(5, 5, 5, 0.75);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(0, 243, 255, 0.35);
+  backdrop-filter: blur(8px);
+}
+
+.featuredBody {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex: 1;
+}
+
+.featuredTitle {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.featuredHighlight {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.74rem;
+  color: var(--accent-cyan);
+  letter-spacing: 0.03em;
+}
+
+.featuredDesc {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.featuredTechRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.featuredTechPill {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.7rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+  background: var(--glass);
+  border: 1px solid var(--border-dim);
+  color: var(--text-main);
+}
+
+.featuredLink {
+  margin-top: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-main);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.featuredLink:hover {
+  color: var(--accent-cyan);
+}
+
+@media (max-width: 1100px) {
+  .featuredGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .featuredGrid {
+    grid-template-columns: 1fr;
+  }
+}
 
 .bookshelfSection {
   padding: 10vh 5vw;

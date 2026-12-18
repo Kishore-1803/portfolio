@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 
 interface NeuralGraphProps {
   theme: string;
   isMobile: boolean;
+  isActive: boolean;
 }
 
 const PALETTE = {
@@ -24,7 +25,8 @@ const PALETTE = {
   },
 } as const;
 
-function NeuralGraph({ theme, isMobile }: NeuralGraphProps) {
+function NeuralGraph({ theme, isMobile, isActive }: NeuralGraphProps) {
+  const { invalidate } = useThree();
   const groupRef = useRef<THREE.Group>(null);
   const nodesRef = useRef<THREE.InstancedMesh>(null);
   const halosRef = useRef<THREE.InstancedMesh>(null);
@@ -205,6 +207,12 @@ function NeuralGraph({ theme, isMobile }: NeuralGraphProps) {
     return () => window.removeEventListener("pointermove", onPointerMove);
   }, []);
 
+  useEffect(() => {
+    if (!isMobile || !isActive) return;
+    const id = setInterval(() => invalidate(), 33); // ~30fps cap on mobile
+    return () => clearInterval(id);
+  }, [isMobile, isActive, invalidate]);
+
   useFrame((_, delta) => {
     const group = groupRef.current;
     if (!group) return;
@@ -241,13 +249,13 @@ interface HeroSceneProps {
 export default function HeroScene({ theme, isActive, isMobile }: HeroSceneProps) {
   return (
     <Canvas
-      frameloop={isActive ? "always" : "never"}
-      dpr={isMobile ? [1, 1.5] : [1, 2]}
+      frameloop={!isActive ? "never" : isMobile ? "demand" : "always"}
+      dpr={isMobile ? [1, 1.25] : [1, 2]}
       camera={{ position: [0, 0, isMobile ? 7.2 : 6.2], fov: 48 }}
       gl={{ alpha: true, antialias: !isMobile, powerPreference: "high-performance" }}
       style={{ width: "100%", height: "100%", pointerEvents: "none" }}
     >
-      <NeuralGraph theme={theme} isMobile={isMobile} />
+      <NeuralGraph theme={theme} isMobile={isMobile} isActive={isActive} />
     </Canvas>
   );
 }

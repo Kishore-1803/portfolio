@@ -28,6 +28,65 @@ export interface Achievement {
   accent: string;
 }
 
+export interface FeaturedProject {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  highlight: string;
+  image: string;
+  imageAlt: string;
+  tech: string[];
+  link: string;
+}
+
+export const featuredProjects: FeaturedProject[] = [
+  {
+    id: "08",
+    title: "SyngenX — Developer Analytics",
+    category: "Dev Analytics",
+    summary: "Aggregates GitHub activity via OAuth to generate AI-driven individual and team engineering reports.",
+    highlight: "Next.js • FastAPI • Gemini API",
+    image: "/SyngenX.webp",
+    imageAlt: "SyngenX developer analytics platform preview",
+    tech: ["Next.js", "FastAPI", "Supabase", "Gemini API"],
+    link: "https://github.com/Kishore-1803/SyngenX",
+  },
+  {
+    id: "14",
+    title: "Temporal GNN Fraud Detection",
+    category: "FinTech AI",
+    summary: "GRU-based Temporal Graph Neural Network modeling evolving user trust interactions with zero-leakage features.",
+    highlight: "ROC-AUC 0.89 • PR-AUC 0.71 (Bitcoin OTC)",
+    image: "/Fraud.webp",
+    imageAlt: "Temporal Graph Neural Network financial fraud detection preview",
+    tech: ["PyTorch", "Pandas", "Scikit-learn"],
+    link: "https://github.com/Kishore-1803/Temporal-GNN-for-Financial-Fraud-Detection",
+  },
+  {
+    id: "05",
+    title: "Xendrix AI Assistant",
+    category: "Multimodal AI",
+    summary: "Multimodal assistant combining persistent chat, FAISS document RAG, data visualization, and Stable Diffusion.",
+    highlight: "PDF / DOCX / CSV RAG + Image Gen",
+    image: "/Xendrix.webp",
+    imageAlt: "Xendrix multimodal AI assistant preview",
+    tech: ["FastAPI", "React", "FAISS", "SentenceTransformers"],
+    link: "https://github.com/Kishore-1803/XendrixAI",
+  },
+  {
+    id: "09",
+    title: "AudioAura — AI Podcast Generator",
+    category: "Voice AI",
+    summary: "Generates context-aware AI podcast episodes from live news and weather data with automated TTS synthesis.",
+    highlight: "Real-Time News + OpenAI / gTTS Audio",
+    image: "/podcast.webp",
+    imageAlt: "AudioAura AI podcast generator preview",
+    tech: ["React.js", "FastAPI", "OpenAI TTS", "Vercel"],
+    link: "https://github.com/Kishore-1803/AudioAura-Frontend",
+  },
+];
+
 // Shelf 1: AI / ML Projects
 export const aiProjects: Project[] = [
   {
