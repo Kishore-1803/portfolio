@@ -23,6 +23,7 @@ import styles from "./styles/Home.module.css";
 
 const FeaturedWork = dynamic(() => import("../components/sections/FeaturedWork"));
 const SkillsParallax = dynamic(() => import("../components/sections/SkillsParallax"));
+const ExperienceTimeline = dynamic(() => import("../components/sections/ExperienceTimeline"));
 
 export default function Home() {
   const [theme, setTheme] = useState("dark");
@@ -408,7 +409,6 @@ export default function Home() {
         const bioEl = document.querySelector<HTMLElement>(`.${styles.bioText}`);
         const statsGridEl = document.querySelector<HTMLElement>(`.${styles.statsGrid}`);
         const statEls = gsap.utils.toArray<HTMLElement>(`.${styles.statItem}`);
-        const expEls = gsap.utils.toArray<HTMLElement>(`.${styles.expItem}`);
         const shelfEls = gsap.utils.toArray<HTMLElement>(`.${styles.shelf}`);
         const bookEls = gsap.utils.toArray<HTMLElement>(`.${styles.bookContainer}`).map((el) => ({
           el,
@@ -438,13 +438,6 @@ export default function Home() {
               });
             });
           }
-
-          expEls.forEach((el) => {
-            gsap.from(el, {
-              scrollTrigger: { trigger: el, start: "top 85%" },
-              x: -36, opacity: 0, duration: 0.7, ease: "power3.out"
-            });
-          });
 
           bookEls.forEach(({ el, shelf }, i) => {
             gsap.from(el, {
@@ -837,23 +830,7 @@ export default function Home() {
 
       <SkillsParallax />
 
-      <section id="experience" className={styles.experienceSection}>
-        <div className={styles.sectionHeader}><span>CAREER HISTORY</span></div>
-        <div>
-          {experience.map((exp, i) => (
-            <div key={i} className={styles.expItem}>
-              <div className={styles.expDate}>{exp.year}</div>
-              <div className={styles.expContent}>
-                <h3 className={styles.expRole}>{exp.role}</h3>
-                <span className={styles.expCompany}>{exp.company}</span>
-                <ul className={styles.expDesc}>
-                  {exp.desc.map((d, j) => <li key={j}>{d}</li>)}
-                </ul>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ExperienceTimeline />
 
       {/* FEATURED WORK */}
       <FeaturedWork />
