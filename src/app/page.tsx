@@ -30,6 +30,9 @@ export default function Home() {
   const qrCodeRef = useRef<HTMLDivElement>(null);
   const scanLineRef = useRef<HTMLDivElement>(null);
   const nameRevealRef = useRef<HTMLDivElement>(null);
+  const preloaderTlRef = useRef<gsap.core.Timeline | null>(null);
+  const lastFocusedBookRef = useRef<HTMLElement | null>(null);
+  const modalCloseBtnRef = useRef<HTMLButtonElement>(null);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
 
@@ -51,7 +54,8 @@ export default function Home() {
   }, []);
 
   // --- Toggle book open/close ---
-  const openBookModal = useCallback((idx: number) => {
+  const openBookModal = useCallback((idx: number, triggerEl?: HTMLElement | null) => {
+    lastFocusedBookRef.current = triggerEl ?? (document.activeElement as HTMLElement | null);
     setOpenBook(idx);
     setIsClosing(false);
   }, []);
@@ -62,7 +66,25 @@ export default function Home() {
     setTimeout(() => {
       setOpenBook(null);
       setIsClosing(false);
+      requestAnimationFrame(() => {
+        lastFocusedBookRef.current?.focus();
+      });
     }, 600); // 600ms match cover flip animation duration
+  }, []);
+
+  const skipPreloader = useCallback(() => {
+    try {
+      sessionStorage.setItem('portfolio_intro_seen', '1');
+    } catch {
+      // Ignore storage access errors
+    }
+    const tl = preloaderTlRef.current;
+    if (tl) {
+      tl.seek('heroEntrance');
+      tl.play();
+    } else if (preloaderRef.current) {
+      preloaderRef.current.style.display = 'none';
+    }
   }, []);
 
   // --- Smooth scroll with screen wipe line ---
@@ -487,6 +509,19 @@ export default function Home() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // MODAL ESCAPE & FOCUS MANAGEMENT
+  useEffect(() => {
+    if (openBook === null) return;
+    modalCloseBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeBookModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openBook, closeBookModal]);
+
   useLayoutEffect(() => {
     const lenis = new Lenis({
       duration: 1.2,
@@ -505,6 +540,17 @@ export default function Home() {
     gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
 
     const ctx = gsap.context(() => {
+      let introSeen = false;
+      try {
+        introSeen = sessionStorage.getItem('portfolio_intro_seen') === '1';
+      } catch {
+        // Ignore storage access errors
+      }
+
+      if (!introSeen && preloaderRef.current) {
+        gsap.set(preloaderRef.current, { display: "flex" });
+      }
+
       // --- Preloader: QR Business Card Intro ---
       const qrCard = qrCardRef.current;
       const qrCode = qrCodeRef.current;
@@ -521,128 +567,117 @@ export default function Home() {
       gsap.set(nameLetters, { opacity: 0, y: 30, scale: 0.5 });
       gsap.set(qrModules, { opacity: 0 });
 
-      const tl = gsap.timeline();
+      const tl = gsap.timeline({
+        onComplete: () => {
+          try {
+            sessionStorage.setItem('portfolio_intro_seen', '1');
+          } catch {
+            // Ignore storage access errors
+          }
+        },
+      });
+      preloaderTlRef.current = tl;
 
-      // Step 1: Card materializes — slides in with premium 3D rotation
+      // Step 1: Card materializes — slides in with 3D rotation (max ~2s total preloader)
       tl.to(qrCard, {
         opacity: 1,
         scale: 1,
         rotateX: 0,
         rotateY: 0,
-        duration: 1.2,
+        duration: 0.35,
         ease: "power3.out",
-      }, 0.5)
+      }, 0)
 
       // Step 2: QR code modules populate in a wave pattern
       .to(qrModules, {
         opacity: 1,
-        duration: 0.03,
+        duration: 0.02,
         stagger: {
-          each: 0.008,
+          each: 0.0008,
           from: "center",
           grid: "auto",
         },
         ease: "none",
-      }, "-=0.4")
+      }, 0.1)
 
       // Step 3: Scan line sweeps down the QR code
       .to(scanLine, {
         opacity: 1,
-        duration: 0.2,
+        duration: 0.08,
         ease: "power2.out",
-      }, "-=0.1")
+      }, 0.25)
       .to(scanLine, {
         top: '100%',
-        duration: 1.2,
-        ease: "power2.inOut",
-      })
-      .to(scanLine, {
-        top: '0%',
-        duration: 0.8,
+        duration: 0.35,
         ease: "power2.inOut",
       })
       .to(scanLine, {
         opacity: 0,
-        duration: 0.3,
+        duration: 0.1,
       })
 
-      // Step 4: Card edges glow on "scan complete"
+      // Step 4: Card & QR edges glow on "scan complete"
       .to(qrCard, {
         boxShadow: '0 0 40px rgba(0, 243, 255, 0.5), 0 0 80px rgba(0, 243, 255, 0.2), inset 0 0 30px rgba(0, 243, 255, 0.05)',
         borderColor: 'rgba(0, 243, 255, 0.6)',
-        duration: 0.5,
+        duration: 0.15,
         ease: "power2.out",
-      }, "-=0.2")
-
-      // Step 4b: QR wrapper also glows to match
+      }, 0.55)
       .to(qrCode, {
         boxShadow: '0 0 30px rgba(0, 243, 255, 0.4), 0 0 60px rgba(0, 243, 255, 0.15)',
         borderColor: 'rgba(0, 243, 255, 0.5)',
-        duration: 0.5,
+        duration: 0.15,
         ease: "power2.out",
       }, "<")
 
-      // Step 5: Brief pause — scan is complete
-      .to({}, { duration: 0.4 })
-
-      // Step 6a: Card fades out behind
+      // Step 5: Card fades out and QR zooms in
       .to(qrCard, {
         opacity: 0,
         scale: 0.85,
-        duration: 0.8,
+        duration: 0.25,
         ease: "power2.in",
-      })
-
-      // Step 6b: QR code ALONE jumps forward in 3D and zooms in
+      }, 0.72)
       .to(qrCode, {
         scale: 15,
         z: 800,
         rotateX: -5,
         opacity: 0,
-        duration: 1.8,
+        duration: 0.45,
         ease: "power2.in",
-      }, "-=0.6")
+      }, 0.75)
 
-      // Step 7: Name reveal — show the name container
+      // Step 6: Name reveal
       .to(nameReveal, {
         opacity: 1,
         duration: 0.01,
-      }, "-=0.6")
-
-      // Step 8: Letters appear from center outward
+      }, 1.05)
       .to(nameLetters, {
         opacity: 1,
         y: 0,
         scale: 1,
-        duration: 0.6,
+        duration: 0.25,
         stagger: {
-          each: 0.06,
+          each: 0.018,
           from: "center",
         },
         ease: "back.out(1.7)",
-      }, "-=0.5")
-
-      // Step 9: Name glows with portfolio accent
+      }, 1.06)
       .to(nameReveal, {
         textShadow: '0 0 30px rgba(0, 243, 255, 0.6), 0 0 60px rgba(0, 243, 255, 0.3)',
-        duration: 0.6,
+        duration: 0.18,
         ease: "power2.out",
-      })
-
-      // Step 10: Hold the name visible
-      .to({}, { duration: 0.5 })
-
-      // Step 11: Name scales up and fades — we "enter" the portfolio
+      }, 1.32)
       .to(nameReveal, {
-        scale: 3,
+        scale: 2.5,
         opacity: 0,
-        filter: 'blur(20px)',
-        duration: 1,
+        filter: 'blur(16px)',
+        duration: 0.32,
         ease: "power3.in",
-      })
+      }, 1.55)
 
-      // Step 12: Hide preloader overlay
-      .set(preloaderRef.current, { display: "none" })
+      // Step 7: Hide preloader overlay & mark session seen
+      .set(preloaderRef.current, { display: "none" }, 1.87)
+      .addLabel('heroEntrance', 1.87)
 
       // ── Step 10: Grand Hero Entrance ──
       // Nav slides down
@@ -698,6 +733,11 @@ export default function Home() {
         duration: 0.8,
         ease: "back.out(1.7)",
       }, "-=0.6");
+
+      if (introSeen) {
+        tl.seek('heroEntrance');
+        tl.play();
+      }
 
       // ── Scroll-based parallax on HELLO WORLD (retained) ──
       gsap.to(heroTextRef.current, {
@@ -792,7 +832,13 @@ export default function Home() {
           className={styles.book}
           onMouseMove={handleMouseMove}
           onMouseLeave={resetTilt}
-          onClick={() => openBookModal(globalIdx)}
+          onClick={(e) => openBookModal(globalIdx, e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openBookModal(globalIdx, e.currentTarget);
+            }
+          }}
           role="button"
           tabIndex={0}
           aria-label={`Open ${proj.title}`}
@@ -936,6 +982,15 @@ export default function Home() {
             </span>
           ))}
         </div>
+
+        <button
+          type="button"
+          className={styles.skipPreloaderBtn}
+          onClick={skipPreloader}
+          aria-label="Skip intro animation"
+        >
+          Skip →
+        </button>
       </div>
 
       <div className={styles.bgGlow}></div>
@@ -947,7 +1002,7 @@ export default function Home() {
       <nav className={styles.navContainer}>
         <div className={styles.navLogo}>
           <h2 className={styles.headerName}>KISHORE</h2>
-          <span className={styles.headerRole}>STUDENT</span>
+          <span className={styles.headerRole}>AI & FULL-STACK</span>
         </div>
 
         {/* Desktop nav links */}
@@ -959,11 +1014,17 @@ export default function Home() {
           <a href="#work" className={styles.navLink} onClick={(e) => handleNavClick(e, 'work')}>Work</a>
           <a href="#contact" className={styles.navLink} onClick={(e) => handleNavClick(e, 'contact')}>Contact</a>
           <a href="/Resume.pdf" target="_blank" className={styles.navLink}>Resume</a>
-          <div className={styles.themeToggle} onClick={() => setTheme(prev => prev === "dark" ? "light" : "dark")}>
+          <button
+            type="button"
+            className={styles.themeToggle}
+            onClick={() => setTheme(prev => prev === "dark" ? "light" : "dark")}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            aria-pressed={theme === "light"}
+          >
             <div className={styles.toggleKnob} style={{ transform: `translateX(${theme === 'dark' ? 0 : 30}px)` }}>
               {theme === "dark" ? <FiMoon className={styles.toggleIcon} /> : <FiSun className={styles.toggleIcon} />}
             </div>
-          </div>
+          </button>
         </div>
 
         {/* Mobile hamburger */}
@@ -1007,18 +1068,24 @@ export default function Home() {
             );
           })}
           <div className={styles.overlayTheme}>
-            <div className={styles.themeToggle} onClick={() => setTheme(prev => prev === "dark" ? "light" : "dark")}>
+            <button
+              type="button"
+              className={styles.themeToggle}
+              onClick={() => setTheme(prev => prev === "dark" ? "light" : "dark")}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              aria-pressed={theme === "light"}
+            >
               <div className={styles.toggleKnob} style={{ transform: `translateX(${theme === 'dark' ? 0 : 30}px)` }}>
                 {theme === "dark" ? <FiMoon className={styles.toggleIcon} /> : <FiSun className={styles.toggleIcon} />}
               </div>
-            </div>
+            </button>
           </div>
         </div>
       </div>
 
       <header className={styles.heroSection}>
         <div className={styles.heroContent}>
-          <p className={styles.heroIntro}>I'M KISHORE BALAJI</p>
+          <p className={styles.heroIntro}>KISHORE BALAJI • AI &amp; FULL-STACK ENGINEER</p>
           <div className={styles.heroTextWrapper}>
             {/* Orbit ring behind the text */}
             <div ref={heroOrbitRef} className={styles.heroOrbit}>
@@ -1033,8 +1100,28 @@ export default function Home() {
             <div className={`${styles.cornerMark} ${styles.cornerBL}`}></div>
             <div className={`${styles.cornerMark} ${styles.cornerBR}`}></div>
             <h1 ref={heroTextRef} className={styles.hugeText}>
-              HELLO<br />WORLD.
+              PRODUCTION AI<br />&amp; WEB SYSTEMS.
             </h1>
+          </div>
+          <p className={styles.heroSub}>
+            Architecting hybrid LLM gateways, event-driven Kafka pipelines, and high-throughput Next.js / FastAPI products.
+          </p>
+          <div className={styles.heroCtas}>
+            <a
+              href="#work"
+              className={styles.primaryCta}
+              onClick={(e) => handleNavClick(e, 'work')}
+            >
+              Explore Projects →
+            </a>
+            <a
+              href="/Resume.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.secondaryCta}
+            >
+              View Resume ↗
+            </a>
           </div>
           <div className={styles.scrollIndicator}>SCROLL TO EXPLORE</div>
         </div>
@@ -1055,8 +1142,8 @@ export default function Home() {
         </div>
         <div className={styles.statsGrid}>
           <div className={styles.statItem}><span className={styles.statNum}>4th</span><span className={styles.statLabel}>Year Student</span></div>
-          <div className={styles.statItem}><span className={styles.statNum}>15+</span><span className={styles.statLabel}>Projects</span></div>
-          <div className={styles.statItem}><span className={styles.statNum}>2</span><span className={styles.statLabel}>Internships</span></div>
+          <div className={styles.statItem}><span className={styles.statNum}>{allProjects.length}</span><span className={styles.statLabel}>Projects</span></div>
+          <div className={styles.statItem}><span className={styles.statNum}>{experience.length}</span><span className={styles.statLabel}>Internships</span></div>
           <div className={styles.statItem}><span className={styles.statNum}>8.26</span><span className={styles.statLabel}>CGPA</span></div>
         </div>
       </section>
@@ -1337,7 +1424,7 @@ export default function Home() {
           >
             {/* The right page (static detailed content) */}
             <div className={styles.largeBookPage}>
-              <button className={styles.largeBookCloseBtn} onClick={closeBookModal} aria-label="Close">✕</button>
+              <button ref={modalCloseBtnRef} type="button" className={styles.largeBookCloseBtn} onClick={closeBookModal} aria-label="Close">✕</button>
 
               <div className={styles.largeBookTechSection} style={{ marginBottom: '15px' }}>
                 <span className={styles.largeBookTechLabel}>KEY FEATURES</span>

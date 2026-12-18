@@ -1,15 +1,51 @@
 import "./styles/globals.css";
-import { Poppins } from "next/font/google";
+import type { Metadata } from "next";
+import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
 
-const poppins = Poppins({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-poppins",
+  variable: "--font-display",
 });
 
-export const metadata = {
-  title: "Kishore's Portfolio",
-  description: "Portfolio of Kishore",
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+  ),
+  title: "Kishore Balaji — AI & Full-Stack Engineer",
+  description:
+    "B.Tech AI engineer building production LLM gateways, RAG systems, event-driven Kafka pipelines, and Next.js / FastAPI applications.",
+  openGraph: {
+    title: "Kishore Balaji — AI & Full-Stack Engineer",
+    description:
+      "Production GenAI systems, Temporal GNNs, and high-throughput web engineering.",
+    type: "website",
+    url: "/",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Kishore Balaji — AI & Full-Stack Engineer Portfolio",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Kishore Balaji — AI & Full-Stack Engineer",
+    description:
+      "Production GenAI systems, Temporal GNNs, and high-throughput web engineering.",
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({
@@ -18,7 +54,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={poppins.variable}>
+    <html
+      lang="en"
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <body>{children}</body>
     </html>
   );
