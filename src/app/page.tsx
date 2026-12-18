@@ -1,21 +1,42 @@
 "use client";
 
 import { useEffect, useRef, useLayoutEffect, useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import Lenis from "@studio-freight/lenis";
 import { FiSun, FiMoon, FiGithub, FiExternalLink } from "react-icons/fi";
+import {
+  aiProjects,
+  systemsProjects,
+  allProjects,
+  mobileCardGradients,
+  mobileCardAccents,
+  lightBookColors,
+  darkBookColors,
+  experience,
+  achievements,
+} from "../data/portfolioData";
+import HeroSceneWrapper from "../components/three/HeroSceneWrapper";
+import { checkWebGLAvailable, isLowEndDevice } from "../hooks/useReducedMotion";
 import styles from "./styles/Home.module.css";
 
+const FeaturedWork = dynamic(() => import("../components/sections/FeaturedWork"));
+const SkillsParallax = dynamic(() => import("../components/sections/SkillsParallax"));
+const ExperienceTimeline = dynamic(() => import("../components/sections/ExperienceTimeline"));
+const AILabView = dynamic(() => import("../components/lab/AILabView"), { ssr: false });
+
 export default function Home() {
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [openBook, setOpenBook] = useState<number | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const [mobileCardIndex, setMobileCardIndex] = useState(0);
   const [swipeDir, setSwipeDir] = useState<'left' | 'right' | null>(null);
   const [tappedAchieve, setTappedAchieve] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"lab" | "classic">("classic");
+  const [labSupported, setLabSupported] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const preloaderRef = useRef<HTMLDivElement>(null);
@@ -130,379 +151,18 @@ export default function Home() {
     });
   }, []);
 
-  // --- PROJECT DATA with tech stacks ---
-  // Shelf 1: AI / ML Projects
-  const aiProjects = [
-    {
-      id: "01", title: "THALA",
-      fullName: "Thala - Intelligent Incident Management",
-      category: "GenAI System",
-      desc: "Intelligent incident management system for automated detection, classification, and resolution tracking using LLM agents.",
-      features: [
-        "Intelligent semantic classification via LLM",
-        "Smart incident prediction & resolution linking",
-        "AWS Textract & S3 attachment processing",
-        "Semantic search with vector embeddings"
-      ],
-      tech: ["AWS Bedrock", "Kafka", "Elasticsearch", "AWS Textract"],
-      link: "https://github.com/Kishore-1803/Thala"
-    },
-    {
-      id: "02", title: "CAUSAL ML",
-      fullName: "Bridging Correlation and Causation",
-      category: "Explainable ML",
-      desc: "Combining causal inference with machine learning to move beyond prediction and uncover true causal drivers using DoWhy and SHAP.",
-      features: [
-        "Causal effect identification & estimation",
-        "Causal-informed Gradient Boosting models",
-        "SHAP-based explainability & attribution",
-        "What-if analysis & scenario simulation"
-      ],
-      tech: ["Python", "DoWhy", "SHAP", "Scikit-learn"],
-      link: "https://github.com/Kishore-1803/Bridging-Correlation-and-Causation-An-Explainable-ML-Approach"
-    },
-    {
-      id: "03", title: "LOAN RISK",
-      fullName: "Loan Default Risk Prediction",
-      category: "FinTech AI",
-      desc: "Production-ready loan default prediction system providing probabilistic predictions with uncertainty quantification for risk-aware lending decisions.",
-      features: [
-        "Bayesian Neural Networks via NumPyro",
-        "Predictive uncertainty quantification",
-        "Risk-based decision framework (Approve/Review)",
-        "High-performance HMC inference"
-      ],
-      tech: ["JAX", "NumPyro", "Scikit-learn", "Pandas"],
-      link: "https://github.com/Kishore-1803/Loan-Default-Risk-Prediction-Using-Bayesian-Neural-Network"
-    },
-    {
-      id: "04", title: "YOLO XAI",
-      fullName: "XAI-Driven Robustness Analysis of YOLO",
-      category: "Vision Intelligence",
-      desc: "Comprehensive explainable-AI (XAI) and robustness analysis pipeline built on Ultralytics YOLOv11 for object detection reliability.",
-      features: [
-        "XAI via Grad-CAM, Eigen-CAM & Saliency Maps",
-        "Uncertainty bounding via Monte Carlo Dropout",
-        "Real-world perturbation robustness testing",
-        "Multi-resolution performance benchmarking"
-      ],
-      tech: ["YOLOv11", "PyTorch", "Grad-CAM", "OpenCV"],
-      link: "https://github.com/Kishore-1803/XAI-Driven-Robustness-Analysis-of-YOLO"
-    },
-    {
-      id: "05", title: "XENDRIX",
-      fullName: "Xendrix AI Assistant",
-      category: "Multimodal AI",
-      desc: "Intelligent, multimodal AI assistant combining conversational chat, RAG, multilingual understanding, data visualization, and image generation.",
-      features: [
-        "Multimodal chat with persistent history",
-        "Document RAG (PDF, DOCX, CSV) via FAISS",
-        "Stable Diffusion v1.5 image generation",
-        "Interactive data visualization & tools"
-      ],
-      tech: ["FastAPI", "React", "FAISS", "SentenceTransformers"],
-      link: "https://github.com/Kishore-1803/XendrixAI"
-    },
-    {
-      id: "06", title: "FINCAUSAL",
-      fullName: "Financial Document Causality Detection",
-      category: "NLP Research",
-      desc: "Benchmarking Transformer architectures with neuro-symbolic guardrails to extract causal relationships from financial reports.",
-      features: [
-        "RoBERTa + DeBERTa model ensembling",
-        "Neuro-Symbolic logic & guardrail layers",
-        "Domain Adaptive Pre-Training (DAPT)",
-        "Factoid vs. Causal semantic filtering"
-      ],
-      tech: ["HuggingFace", "PyTorch", "RoBERTa", "DeBERTa"],
-      link: "https://github.com/Kishore-1803/Financial-Document-Causality-Detection"
-    },
-    {
-      id: "07", title: "PERSPECTAI",
-      fullName: "Perspect AI — AI-Powered Resume Analyzer",
-      category: "AI / NLP",
-      desc: "AI-driven platform leveraging NLP and RAG to analyze resumes, identify skill gaps, and generate job-specific recommendations.",
-      features: [
-        "Resume parsing & job description analysis",
-        "RAG-based compatibility scoring via ChromaDB",
-        "AI-powered improvement suggestions",
-        "Keyword matching for ATS optimization"
-      ],
-      tech: ["React", "Flask", "Gemini API", "ChromaDB"],
-      link: "https://github.com/Kishore-1803/PerspectAI"
-    },
-    {
-      id: "14", title: "FRAUD GNN",
-      fullName: "Temporal GNN for Financial Fraud Detection",
-      category: "FinTech AI",
-      desc: "Detecting fraudulent interactions in temporal trust networks using a GRU-based Temporal Graph Neural Network that models dynamic evolution of user behavior over time.",
-      features: [
-        "GRU-based node memory with continual state updates",
-        "Temporal negative sampling & cost-sensitive BCE loss",
-        "Zero-leakage historical feature engineering",
-        "ROC-AUC 0.89 & PR-AUC 0.71 on Bitcoin OTC dataset"
-      ],
-      tech: ["PyTorch", "Pandas", "Scikit-learn", "Jupyter"],
-      link: "https://github.com/Kishore-1803/Temporal-GNN-for-Financial-Fraud-Detection"
-    },
-    {
-      id: "17", title: "CLOUD DEPLOY",
-      fullName: "CloudDeploy-RL - OpenEnv Planner Environment",
-      category: "RL Platform",
-      desc: "OpenEnv-compliant reinforcement learning simulation environment for testing and evaluating autonomous cloud-agnostic deployment planner agents.",
-      features: [
-        "OpenEnv loop interface (reset, step, state MDP)",
-        "Deterministic task grader scoring between 0.0 and 1.0",
-        "Progressive trajectory reward shaping logic",
-        "Multi-provider LLM benchmarking (Groq / HF / OpenAI)"
-      ],
-      tech: ["Python", "OpenEnv", "Docker", "Groq AI"],
-      link: "https://github.com/Kishore-1803/CloudDeploy-RL"
-    },
-    {
-      id: "18", title: "POLYP XAI",
-      fullName: "Explainable Polyp Segmentation with Attention U-Net",
-      category: "Medical Vision / XAI",
-      desc: "A replication study of Attention-Guided U-Net with Grad-CAM, reproducing in-domain results, diagnosing cross-dataset failure, and improving robustness with targeted architectural changes.",
-      features: [
-        "Attention-guided U-Net segmentation",
-        "Grad-CAM explainability for model decisions",
-        "Cross-dataset diagnosis and gap analysis",
-        "Targeted improvements for segmentation reliability"
-      ],
-      tech: ["Python", "PyTorch", "OpenCV", "Grad-CAM", "Medical Imaging"],
-      link: "https://github.com/Kishore-1803/Explainable-Polyp-Segmentation-Using-Attention-U-Net"
-    },
-  ];
+  const bookColors = theme === "light" ? lightBookColors : darkBookColors;
 
-  // Shelf 2: Systems / Web / Tools
-  const systemsProjects = [
-    {
-      id: "08", title: "SYNGENX",
-      fullName: "SyngenX - Developer Analytics",
-      category: "Dev Analytics",
-      desc: "AI-powered developer analytics platform that aggregates GitHub activity to generate comprehensive individual and team performance reports.",
-      features: [
-        "Secure GitHub OAuth Integration",
-        "Comprehensive GitHub Data Aggregation",
-        "AI-Generated Performance Insights via Gemini",
-        "Developer productivity & behavioral analytics"
-      ],
-      tech: ["Next.js", "FastAPI", "Supabase", "Gemini API"],
-      link: "https://github.com/Kishore-1803/SyngenX"
-    },
-    {
-      id: "09", title: "AUDIOAURA",
-      fullName: "AudioAura - AI Podcast Generator",
-      category: "Voice AI",
-      desc: "Dynamic web application that automatically generates high-quality, AI-powered podcast episodes using real-time news and weather data.",
-      features: [
-        "News & weather driven podcast generation",
-        "Context-aware AI script creation",
-        "OpenAI / gTTS Text-to-Speech conversion",
-        "Audio playback & downloads via REST API"
-      ],
-      tech: ["React.js", "FastAPI", "OpenAI TTS", "Vercel"],
-      link: "https://github.com/Kishore-1803/AudioAura-Frontend"
-    },
-    {
-      id: "10", title: "VIGILANCE",
-      fullName: "VigilanceStream - Security Monitoring",
-      category: "Security AI",
-      desc: "Autonomous real-time security monitoring engine leveraging Groq Compound AI and Kafka to detect threats and block malicious actors instantly.",
-      features: [
-        "Apache Kafka real-time event streaming",
-        "Semantic intent analysis via Groq Cloud AI",
-        "Automated response & IP blocking system",
-        "Live Subscriptions dashboard & triple-channel alerts"
-      ],
-      tech: ["Groq AI", "Kafka", "Next.js", "Supabase"],
-      link: "https://github.com/Kishore-1803/VigilanceStream"
-    },
-    {
-      id: "11", title: "NEXUS",
-      fullName: "Nexus Sentinel - AI Governance",
-      category: "AI Governance",
-      desc: "Enterprise AI governance platform that monitors operational intent across collaboration tools to detect compliance risks in real time.",
-      features: [
-        "Intent-Aware Risk Classification via Groq",
-        "Multi-Tenant Policy Isolation with Pinecone",
-        "RAG-based Contractual Clause Evaluation",
-        "AMD ROCm GPU-accelerated embeddings"
-      ],
-      tech: ["FastAPI", "Pinecone", "Groq AI", "AMD ROCm"],
-      link: "https://github.com/Kishore-1803/Nexus-sentinel"
-    },
-    {
-      id: "12", title: "CODE STUDIO",
-      fullName: "Agentic Code Studio",
-      category: "Agentic AI",
-      desc: "Advanced autonomous software engineering platform leveraging multi-agent collaboration to detect bugs, optimize performance, and audit security vulnerabilities.",
-      features: [
-        "Actor-Critic architecture using LangGraph",
-        "Multi-agent Developer, Critic, and Tester loop",
-        "Automated unit testing & verification",
-        "Security auditing & performance optimization"
-      ],
-      tech: ["LangGraph", "Next.js", "FastAPI", "Gemini API"],
-      link: "https://github.com/Kishore-1803/AI-bug-detector-and-optimizer"
-    },
-    {
-      id: "13", title: "HIRELYTICS",
-      fullName: "Hirelytics - SHL Assessment Recommender",
-      category: "HR Tech AI",
-      desc: "AI-driven recommendation system that intelligently suggests SHL assessments using semantic embeddings and Gemini reranking.",
-      features: [
-        "Context-Aware Recommendations (Text/URL)",
-        "Hybrid Ranking (70% semantic + 30% keyword)",
-        "LLM-Based Reranking via Gemini 2.5 Flash",
-        "FastAPI Backend with Minimal HTML/JS UI"
-      ],
-      tech: ["FastAPI", "Sentence-BERT", "Supabase", "Gemini 2.5"],
-      link: "https://github.com/Kishore-1803/hirelytics"
-    },
-    {
-      id: "15", title: "ANOMYST",
-      fullName: "Anomyst - Monitoring Data Pipeline Health",
-      category: "Data Ops",
-      desc: "Modern data pipeline health monitoring platform designed to catch silent failures using statistical profiling (Z-score & KS-tests) and Groq LLM narration.",
-      features: [
-        "Statistical Drift Detection via Z-score & KS-tests",
-        "Dynamic baseline profiling over trailing runs",
-        "AI-augmented root-cause alerts via Groq Llama 3.3",
-        "Simulation framework for CSV anomaly injection"
-      ],
-      tech: ["FastAPI", "Next.js", "PostgreSQL", "Groq AI"],
-      link: "https://github.com/Kishore-1803/Anomyst"
-    },
-    {
-      id: "16", title: "SAKHI LEDGER",
-      fullName: "Sakhi's Ledger - Gamified Financial Literacy",
-      category: "FinTech App",
-      desc: "Gamified, offline-first financial literacy mobile app built for women in Self-Help Groups across India with multilingual TTS support.",
-      features: [
-        "Gamified XP, levels, community leaderboards",
-        "AI-generated fraud simulations (SMS/Call Scam Arena)",
-        "Visual envelope-jar budgeting system",
-        "Offline-first sync via Redux Persist & AsyncStorage"
-      ],
-      tech: ["React Native", "Expo", "Redux Toolkit", "TypeScript"],
-      link: "https://github.com/Kishore-1803/Sakhis-Ledger"
-    },
-    {
-      id: "19", title: "FX DATA",
-      fullName: "FX-Data-Platform",
-      category: "Data Engineering",
-      desc: "An automated Forex historical data platform with an incremental batch pipeline, automated data quality gate, PostgreSQL storage, point-in-time technical feature store, and a 24-hour multi-horizon hourly forecasting layer.",
-      features: [
-        "Incremental Forex historical data ingestion pipeline",
-        "Automated data quality validation and gate checks",
-        "PostgreSQL-backed feature store and storage layer",
-        "24-hour multi-horizon hourly forecasting workflow"
-      ],
-      tech: ["Python", "PostgreSQL", "Batch ETL", "Forecasting"],
-      link: "https://github.com/Kishore-1803/FX-Data-Platform"
-    },
-  ];
-
-  // Custom ranking logic to surface the most complex/impressive projects first on mobile
-  const mobileRank = ["01", "12", "17", "18", "19", "14", "05", "16", "15", "11", "10", "06", "02", "04", "03", "13", "08", "09", "07"];
-  const allProjects = [...aiProjects, ...systemsProjects].sort((a, b) => mobileRank.indexOf(a.id) - mobileRank.indexOf(b.id));
-
-  // Vibrant gradient pairs for mobile carousel cards
-  const mobileCardGradients = [
-    ['#0f2027', '#2c5364'],  // Deep Teal
-    ['#1a1a2e', '#16213e'],  // Midnight Blue
-    ['#0d1117', '#1b3a4b'],  // Ocean Depth
-    ['#1c1c3d', '#3a1c71'],  // Purple Night
-    ['#1a0a2e', '#2d1b69'],  // Violet Abyss
-    ['#0b0f19', '#1e3a5f'],  // Navy Steel
-    ['#111827', '#1f4037'],  // Forest Dark
-    ['#0f0c29', '#302b63'],  // Indigo Haze
-    ['#141e30', '#243b55'],  // Slate Storm
-    ['#1b1b2f', '#162447'],  // Cosmic Ink
-    ['#0a0e27', '#1a237e'],  // Deep Sapphire
-    ['#100e17', '#2d132c'],  // Dark Plum
-    ['#0b0c10', '#1b2838'],  // Charcoal Blue
-    ['#161625', '#1d2b3a'],  // Dark Graphite
-    ['#140d24', '#2c1654'],  // Cyber Violet / Anomyst Alert
-    ['#1e0a16', '#3d162a'],  // Warm Rosewood / Sakhi's Ledger
-    ['#071510', '#103020'],  // Emerald Obsidian / CloudDeploy-RL
-  ];
-
-  const mobileCardAccents = [
-    '#00f3ff', '#60a5fa', '#34d399', '#a78bfa',
-    '#f472b6', '#38bdf8', '#4ade80', '#818cf8',
-    '#fb923c', '#22d3ee', '#6366f1', '#ec4899',
-    '#2dd4bf', '#facc15', '#ff5757', '#ff7ebb', '#00ff88',
-  ];
-
-  const bookColors = theme === "light"
-    ? [
-      "#627D98", "#7B8F9E", "#9FB3C8", "#8C9DAD", "#546E7A",
-      "#6C8EBF", "#7A9A95", "#A08B7E", "#84A1C4", "#8D7B6C",
-      "#6D8B74", "#957B8D", "#7E97A6", "#A5957D", "#8B7E9A",
-      "#93A8B5", "#8C7D68", "#7A8F8B", "#6B7F94", "#A09080"
-    ]
-    : [
-      "#2C3E50", "#1B3A4B", "#3D5A80", "#4A5568", "#2D3748",
-      "#1E3A5F", "#4A6670", "#44546A", "#2F4858", "#5C6B73",
-      "#2E4057", "#37474F", "#3C4F65", "#2D4059", "#354F52",
-      "#4A7C8F", "#3A506B", "#3E3B5C", "#2D3A4A", "#4B5D6E"
-    ];
-
-  const skillsData = [
-    { category: "Languages", items: ["Python", "C++", "JavaScript"] },
-    { category: "AI & ML", items: ["PyTorch", "TensorFlow", "HuggingFace Transformers", "RAG", "LLM Fine-tuning", "NLP", "Computer Vision", "Pandas", "NumPy","LangChain"] },
-    { category: "Backend & Web", items: ["FastAPI", "Flask", "Express.js", "Next.js", "React"] },
-    { category: "Databases", items: ["PostgreSQL", "MySQL", "MongoDB", "Pinecone", "Supabase"] },
-    { category: "Infrastructure", items: ["Apache Kafka", "Docker", "AWS", "Azure", "CI/CD", "Git"] }
-  ];
-
- const experience = [
-    {
-  year: "2026",
-  role: "AI Intern",
-  company: "DigiSignals",
-  desc: [
-    "Developed core components of a PDLC AI platform with hybrid LLM routing, activity logging, and automated enterprise write-back workflows.",
-    "Built an AI gateway with complexity-based model routing, confidence scoring, SLM-to-LLM escalation, and cost-aware inference optimization.",
-    "Implemented event-driven activity pipelines using Kafka, correlation tracking, and append-only storage for agent observability and auditability.",
-    "Developed automated write-back workflows integrating Azure DevOps APIs with HTML formatting, state transitions, attachments, and idempotent processing.",
-    "Improved AI agent reliability through structured telemetry, failure handling, provider abstraction, and feedback propagation across autonomous workflows."
-  ]
-},
-  {
-    year: "2026",
-    role: "Software Engineer Intern",
-    company: "MuxGrow",
-    desc: [
-      "Rebuilt transactional email system with Amazon SES, Handlebars templates, event-driven delivery, payload validation, retry handling, and idempotency guards.",
-      "Built a chat-first AI playground with agent layer, DB-persisted session history, slash-command skill creation, per-response attribution, and telemetry.",
-      "Extended DM automation pipeline with plan-aware watermark injection, idempotency, overflow handling, and structured telemetry for Free plan enforcement.",
-      "Shipped workspace email campaign module with SES v2, sender identity management, template versioning, send_email automation action, and analytics pipeline.",
-      "Fixed billing, account lifecycle, and inbox bugs — including async webhook unsubscription on deletion, WebSocket inbox sync, chat pagination, and AI autocomplete."
-    ]
-  },
-  {
-    year: "2025",
-    role: "Software Developer Intern",
-    company: "TechZeeb",
-    desc: [
-      "Built 'Kovai Natural Farmers' platform bridging organic farmers to customers.",
-      "Optimized backend APIs reducing data response time by 40%.",
-      "Designed responsive UI enhancing cross-device usability."
-    ]
-  }
-];
-
-  const achievements = [
-    { year: "2026", name: "PEC HACKS 4.0", desc: "Top 10", accent: "#00f3ff" },
-    { year: "2026", name: "INNOVATEFINLIT", desc: "Finalist", accent: "#facc15" },
-    { year: "2025", name: "SUPERHACK", desc: "Runner Up", accent: "#60a5fa" },
-    { year: "2025", name: "BUILD WITH INDIA", desc: "Top 20%", accent: "#34d399" },
-    { year: "2024", name: "PROVIDENCE LEAP", desc: "Semifinalist", accent: "#a78bfa" }
-  ];
+  // Default to Isometric 3D AI Lab on capable desktop browsers; Classic on mobile/weak/reduced-motion
+  useLayoutEffect(() => {
+    const mobile = window.innerWidth <= 768;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const supported = !mobile && !reduced && !isLowEndDevice() && checkWebGLAvailable();
+    setLabSupported(supported);
+    if (supported) {
+      setViewMode("lab");
+    }
+  }, []);
 
   // THEME EFFECT
   useEffect(() => {
@@ -523,21 +183,34 @@ export default function Home() {
   }, [openBook, closeBookModal]);
 
   useLayoutEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-    });
-    const raf = (time: number) => {
-      lenis.raf(time);
-      ScrollTrigger.update();
-      requestAnimationFrame(raf);
-    };
-    requestAnimationFrame(raf);
-
+    if (viewMode !== "classic") return;
     gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+    const isMobileViewport = window.innerWidth <= 768;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let lenis: Lenis | null = null;
+    let updateLenis: ((time: number) => void) | null = null;
+    if (!isMobileViewport && !prefersReduced) {
+      lenis = new Lenis({
+        duration: 1.2,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: 'vertical',
+        gestureOrientation: 'vertical',
+        smoothWheel: true,
+      });
+
+      // Single rAF loop: GSAP ticker drives Lenis and ScrollTrigger together
+      lenis.on('scroll', ScrollTrigger.update);
+      updateLenis = (time: number) => {
+        lenis?.raf(time * 1000);
+      };
+      gsap.ticker.add(updateLenis);
+      gsap.ticker.lagSmoothing(0);
+    }
+
+    let belowFoldInited = false;
+    let belowFoldCtx: gsap.Context | null = null;
+    let removeTriggerListeners: (() => void) | undefined;
 
     const ctx = gsap.context(() => {
       let introSeen = false;
@@ -556,7 +229,7 @@ export default function Home() {
       const qrCode = qrCodeRef.current;
       const scanLine = scanLineRef.current;
       const nameReveal = nameRevealRef.current;
-      const qrModules = gsap.utils.toArray(`.${styles.qrModule}`);
+      const qrRings = gsap.utils.toArray(`.${styles.qrRing}`);
       const nameLetters = gsap.utils.toArray(`.${styles.nameLetter}`);
 
       // Initial states
@@ -565,7 +238,7 @@ export default function Home() {
       gsap.set(qrCode, { xPercent: -50, yPercent: -50, transformPerspective: 1200 });
       gsap.set(nameReveal, { opacity: 0 });
       gsap.set(nameLetters, { opacity: 0, y: 30, scale: 0.5 });
-      gsap.set(qrModules, { opacity: 0 });
+      gsap.set(qrRings, { opacity: 0 });
 
       const tl = gsap.timeline({
         onComplete: () => {
@@ -588,15 +261,11 @@ export default function Home() {
         ease: "power3.out",
       }, 0)
 
-      // Step 2: QR code modules populate in a wave pattern
-      .to(qrModules, {
+      // Step 2: QR code concentric rings populate in a wave pattern
+      .to(qrRings, {
         opacity: 1,
-        duration: 0.02,
-        stagger: {
-          each: 0.0008,
-          from: "center",
-          grid: "auto",
-        },
+        duration: 0.08,
+        stagger: 0.025,
         ease: "none",
       }, 0.1)
 
@@ -670,7 +339,7 @@ export default function Home() {
       .to(nameReveal, {
         scale: 2.5,
         opacity: 0,
-        filter: 'blur(16px)',
+        ...(isMobileViewport ? {} : { filter: 'blur(16px)' }),
         duration: 0.32,
         ease: "power3.in",
       }, 1.55)
@@ -696,16 +365,14 @@ export default function Home() {
         ease: "power3.out",
       }, "-=0.6")
 
-      // "HELLO WORLD." wrapper — dramatic scale + blur entrance
-      // (Targets the WRAPPER, not the h1, to avoid conflict with the scroll trigger on h1)
+      // "PRODUCTION AI & WEB SYSTEMS." wrapper — skip blur filter on mobile
       .from(`.${styles.heroTextWrapper}`, {
         scale: 0.3,
         opacity: 0,
         y: 60,
-        filter: 'blur(20px)',
+        ...(isMobileViewport ? {} : { filter: 'blur(20px)', clearProps: "filter" }),
         duration: 1.4,
         ease: "expo.out",
-        clearProps: "filter",
       }, "-=0.5")
 
       // Corner marks expand outward from center
@@ -739,59 +406,84 @@ export default function Home() {
         tl.play();
       }
 
-      // ── Scroll-based parallax on HELLO WORLD (retained) ──
-      gsap.to(heroTextRef.current, {
-        scrollTrigger: { trigger: document.body, start: "top top", end: "100vh top", scrub: 1 },
-        y: -150, opacity: 0, scale: 1.1
-      });
-
-      gsap.utils.toArray(`.${styles.revealText}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 85%", end: "top 60%", scrub: true },
-          opacity: 0.1, y: 20
+      // ── Scroll-based parallax (desktop only; skip scrub parallax on mobile) ──
+      if (!isMobileViewport) {
+        gsap.to(heroTextRef.current, {
+          scrollTrigger: { trigger: document.body, start: "top top", end: "100vh top", scrub: 1 },
+          y: -150, opacity: 0, scale: 1.1
         });
-      });
+      }
 
-      gsap.from(`.${styles.bioText}`, {
-        scrollTrigger: { trigger: `.${styles.bioText}`, start: "top 85%" },
-        y: 40, opacity: 0, duration: 1, ease: "power3.out"
-      });
+      // Lazily register below-the-fold ScrollTriggers on first scroll/pointerdown
+      const initBelowFoldTriggers = () => {
+        if (belowFoldInited || prefersReduced) return;
+        belowFoldInited = true;
+        removeTriggerListeners?.();
 
-      gsap.utils.toArray(`.${styles.statItem}`).forEach((el: any, i) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: `.${styles.statsGrid}`, start: "top 85%" },
-          y: 40, opacity: 0, duration: 0.8, delay: i * 0.1, ease: "back.out(1.7)"
-        });
-      });
+        // Batch DOM queries before GSAP writes to avoid layout thrash
+        const revealEls = !isMobileViewport ? gsap.utils.toArray<HTMLElement>(`.${styles.revealText}`) : [];
+        const bioEl = document.querySelector<HTMLElement>(`.${styles.bioText}`);
+        const statsGridEl = document.querySelector<HTMLElement>(`.${styles.statsGrid}`);
+        const statEls = gsap.utils.toArray<HTMLElement>(`.${styles.statItem}`);
+        const shelfEls = gsap.utils.toArray<HTMLElement>(`.${styles.shelf}`);
+        const bookEls = gsap.utils.toArray<HTMLElement>(`.${styles.bookContainer}`).map((el) => ({
+          el,
+          shelf: el.closest(`.${styles.shelf}`),
+        }));
 
-      gsap.utils.toArray(`.${styles.skillCategory}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 85%" },
-          y: 50, opacity: 0, duration: 1, ease: "power3.out"
-        });
-      });
+        belowFoldCtx = gsap.context(() => {
+          revealEls.forEach((el) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: el, start: "top 85%", end: "top 60%", scrub: true },
+              opacity: 0.1, y: 20
+            });
+          });
 
-      gsap.utils.toArray(`.${styles.expItem}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 85%" },
-          x: -50, opacity: 0, duration: 1, ease: "power3.out"
-        });
-      });
+          if (bioEl) {
+            gsap.from(bioEl, {
+              scrollTrigger: { trigger: bioEl, start: "top 85%" },
+              y: 40, opacity: 0, duration: 0.8, ease: "power3.out"
+            });
+          }
 
-      // Books stagger in
-      gsap.utils.toArray(`.${styles.bookContainer}`).forEach((el: any, i) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el.closest(`.${styles.shelf}`), start: "top 85%" },
-          y: 60, opacity: 0, duration: 0.7, delay: (i % 7) * 0.08, ease: "back.out(1.2)"
-        });
-      });
+          if (statsGridEl) {
+            statEls.forEach((el, i) => {
+              gsap.from(el, {
+                scrollTrigger: { trigger: statsGridEl, start: "top 85%" },
+                y: 30, opacity: 0, duration: 0.6, delay: i * 0.08, ease: "back.out(1.7)"
+              });
+            });
+          }
 
-      gsap.utils.toArray(`.${styles.shelf}`).forEach((el: any) => {
-        gsap.from(el, {
-          scrollTrigger: { trigger: el, start: "top 90%" },
-          opacity: 0, y: 40, duration: 1, ease: "power3.out"
-        });
-      });
+          bookEls.forEach(({ el, shelf }, i) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: shelf, start: "top 85%" },
+              y: 45, opacity: 0, duration: 0.6, delay: (i % 7) * 0.06, ease: "back.out(1.2)"
+            });
+          });
+
+          shelfEls.forEach((el) => {
+            gsap.from(el, {
+              scrollTrigger: { trigger: el, start: "top 90%" },
+              opacity: 0, y: 30, duration: 0.7, ease: "power3.out"
+            });
+          });
+        }, containerRef);
+
+        ScrollTrigger.refresh();
+      };
+
+      if (!prefersReduced) {
+        const onInteract = () => initBelowFoldTriggers();
+        window.addEventListener("scroll", onInteract, { passive: true, once: true });
+        window.addEventListener("pointerdown", onInteract, { passive: true, once: true });
+        window.addEventListener("touchstart", onInteract, { passive: true, once: true });
+        removeTriggerListeners = () => {
+          window.removeEventListener("scroll", onInteract);
+          window.removeEventListener("pointerdown", onInteract);
+          window.removeEventListener("touchstart", onInteract);
+        };
+      }
 
     }, containerRef);
 
@@ -809,7 +501,10 @@ export default function Home() {
     });
 
     return () => {
-      lenis.destroy();
+      if (updateLenis) gsap.ticker.remove(updateLenis);
+      lenis?.destroy();
+      removeTriggerListeners?.();
+      belowFoldCtx?.revert();
       ctx.revert();
       window.removeEventListener("mousemove", moveCursor);
       links.forEach(link => {
@@ -817,7 +512,7 @@ export default function Home() {
         link.removeEventListener("mouseleave", onLeave);
       });
     };
-  }, []);
+  }, [viewMode]);
 
   // Render a single book on the shelf
   const renderBook = (proj: typeof aiProjects[0], globalIdx: number) => {
@@ -879,6 +574,30 @@ export default function Home() {
   const combinedProjects = [...aiProjects, ...systemsProjects];
   const activeProject = openBook !== null ? combinedProjects[openBook] : null;
 
+  const switchToClassic = useCallback((targetSection?: string) => {
+    setViewMode("classic");
+    if (targetSection) {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          const el = document.getElementById(targetSection);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth" });
+          }
+        }, 80);
+      });
+    }
+  }, []);
+
+  if (viewMode === "lab") {
+    return (
+      <AILabView
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+        onSwitchToClassic={switchToClassic}
+      />
+    );
+  }
+
   return (
     <div ref={containerRef} className={styles.main}>
       {/* Preloader — QR Business Card Intro */}
@@ -900,41 +619,35 @@ export default function Home() {
           {/* Scan line overlay */}
           <div ref={scanLineRef} className={styles.qrScanLine}></div>
 
-          {/* QR code pattern — rendered as a CSS grid of small modules */}
-          <div className={styles.qrGrid}>
+          {/* QR code pattern — single SVG grouped into 6 concentric rings */}
+          <svg viewBox="0 0 25 25" className={styles.qrGridSvg} aria-hidden="true">
             {(() => {
-              // Generate a realistic-looking QR code pattern
               const size = 25;
               const grid: boolean[][] = Array.from({ length: size }, () =>
                 Array.from({ length: size }, () => false)
               );
 
-              // Helper to fill a finder pattern at (r,c)
               const fillFinder = (r: number, c: number) => {
                 for (let i = 0; i < 7; i++) {
                   for (let j = 0; j < 7; j++) {
                     if (i === 0 || i === 6 || j === 0 || j === 6) grid[r + i][c + j] = true;
                     else if (i >= 2 && i <= 4 && j >= 2 && j <= 4) grid[r + i][c + j] = true;
-                    else grid[r + i][c + j] = false;
                   }
                 }
               };
 
-              fillFinder(0, 0);       // Top-left
-              fillFinder(0, size - 7); // Top-right
-              fillFinder(size - 7, 0); // Bottom-left
+              fillFinder(0, 0);
+              fillFinder(0, size - 7);
+              fillFinder(size - 7, 0);
 
-              // Timing patterns
               for (let i = 8; i < size - 8; i++) {
                 grid[6][i] = i % 2 === 0;
                 grid[i][6] = i % 2 === 0;
               }
 
-              // Fill random data modules (avoiding finder areas)
               const isFinderArea = (r: number, c: number) =>
                 (r < 9 && c < 9) || (r < 9 && c >= size - 8) || (r >= size - 8 && c < 9);
 
-              // Seed-based pseudo-random for deterministic pattern
               let seed = 42;
               const rand = () => { seed = (seed * 16807 + 0) % 2147483647; return seed / 2147483647; };
 
@@ -946,28 +659,34 @@ export default function Home() {
                 }
               }
 
-              // Alignment pattern at (size-9, size-9)
               const ar = size - 9; const ac = size - 9;
               for (let i = -2; i <= 2; i++) {
                 for (let j = -2; j <= 2; j++) {
                   const rr = ar + i; const cc = ac + j;
                   if (rr >= 0 && rr < size && cc >= 0 && cc < size) {
-                    if (Math.abs(i) === 2 || Math.abs(j) === 2 || (i === 0 && j === 0)) grid[rr][cc] = true;
-                    else grid[rr][cc] = false;
+                    grid[rr][cc] = Math.abs(i) === 2 || Math.abs(j) === 2 || (i === 0 && j === 0);
                   }
                 }
               }
 
-              return grid.flatMap((row, ri) =>
-                row.map((filled, ci) => (
-                  <div
-                    key={`${ri}-${ci}`}
-                    className={`${styles.qrModule} ${filled ? styles.qrModuleFilled : ''}`}
-                  />
-                ))
-              );
+              const rings: string[] = ["", "", "", "", "", ""];
+              const center = 12;
+              for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                  if (!grid[r][c]) continue;
+                  const dist = Math.max(Math.abs(r - center), Math.abs(c - center));
+                  const ringIdx = Math.min(5, Math.floor(dist / 2.2));
+                  rings[ringIdx] += `M${c + 0.08} ${r + 0.08}h0.84v0.84h-0.84z`;
+                }
+              }
+
+              return rings.map((d, idx) => (
+                <g key={idx} className={styles.qrRing}>
+                  {d && <path d={d} fill="#c8aa64" />}
+                </g>
+              ));
             })()}
-          </div>
+          </svg>
         </div>
 
         {/* Name reveal — appears after QR zoom */}
@@ -1084,6 +803,7 @@ export default function Home() {
       </div>
 
       <header className={styles.heroSection}>
+        <HeroSceneWrapper theme={theme} />
         <div className={styles.heroContent}>
           <p className={styles.heroIntro}>KISHORE BALAJI • AI &amp; FULL-STACK ENGINEER</p>
           <div className={styles.heroTextWrapper}>
@@ -1148,37 +868,12 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="skills" className={styles.skillsSection}>
-        <div className={styles.sectionHeader}><span>TECHNICAL SKILLS</span></div>
-        {skillsData.map((cat, i) => (
-          <div key={i} className={styles.skillCategory}>
-            <h3 className={styles.skillCatTitle}>{cat.category}</h3>
-            <div className={styles.skillList}>
-              {cat.items.map((skill, j) => (
-                <span key={j} className={styles.skillItem}>{skill}</span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </section>
+      <SkillsParallax />
 
-      <section id="experience" className={styles.experienceSection}>
-        <div className={styles.sectionHeader}><span>CAREER HISTORY</span></div>
-        <div>
-          {experience.map((exp, i) => (
-            <div key={i} className={styles.expItem}>
-              <div className={styles.expDate}>{exp.year}</div>
-              <div className={styles.expContent}>
-                <h3 className={styles.expRole}>{exp.role}</h3>
-                <span className={styles.expCompany}>{exp.company}</span>
-                <ul className={styles.expDesc}>
-                  {exp.desc.map((d, j) => <li key={j}>{d}</li>)}
-                </ul>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ExperienceTimeline />
+
+      {/* FEATURED WORK */}
+      <FeaturedWork />
 
       {/* PROJECTS */}
       <section id="work" className={styles.bookshelfSection} ref={bookshelfRef}>
@@ -1476,6 +1171,16 @@ export default function Home() {
 
           </div>
         </div>
+      )}
+      {labSupported && (
+        <button
+          type="button"
+          className={styles.enterLabFab}
+          onClick={() => setViewMode("lab")}
+          aria-label="Enter 3D AI Lab"
+        >
+          3D AI Lab ↗
+        </button>
       )}
     </div>
   );
