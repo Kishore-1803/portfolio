@@ -866,17 +866,43 @@
 }
 
 .skillItem {
-  font-size: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.85rem;
   font-weight: 600;
   color: var(--text-main);
-  opacity: 0.3;
-  transition: opacity 0.3s, color 0.3s;
+  opacity: 0.68;
+  transition: opacity 0.25s ease, color 0.25s ease, transform 0.25s ease;
   cursor: default;
+}
+
+.skillItem[data-depth="0"] {
+  transform: translateY(0);
+}
+
+.skillItem[data-depth="1"] {
+  transform: translateY(-4px);
+}
+
+.skillItem[data-depth="2"] {
+  transform: translateY(4px);
 }
 
 .skillItem:hover {
   opacity: 1;
   color: var(--accent-cyan);
+  transform: translateY(-6px) scale(1.03);
+}
+
+.skillIcon {
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+
+.skillItem:hover .skillIcon {
+  transform: rotate(-6deg) scale(1.1);
 }
 
 

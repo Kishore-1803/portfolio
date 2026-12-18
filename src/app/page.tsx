@@ -14,12 +14,12 @@ import {
   mobileCardAccents,
   lightBookColors,
   darkBookColors,
-  skillsData,
   experience,
   achievements,
 } from "../data/portfolioData";
 import HeroSceneWrapper from "../components/three/HeroSceneWrapper";
 import FeaturedWork from "../components/sections/FeaturedWork";
+import SkillsParallax from "../components/sections/SkillsParallax";
 import styles from "./styles/Home.module.css";
 
 export default function Home() {
@@ -409,13 +409,6 @@ export default function Home() {
           });
         });
 
-        gsap.utils.toArray(`.${styles.skillCategory}`).forEach((el: any) => {
-          gsap.from(el, {
-            scrollTrigger: { trigger: el, start: "top 85%" },
-            y: 36, opacity: 0, duration: 0.7, ease: "power3.out"
-          });
-        });
-
         gsap.utils.toArray(`.${styles.expItem}`).forEach((el: any) => {
           gsap.from(el, {
             scrollTrigger: { trigger: el, start: "top 85%" },
@@ -801,19 +794,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="skills" className={styles.skillsSection}>
-        <div className={styles.sectionHeader}><span>TECHNICAL SKILLS</span></div>
-        {skillsData.map((cat, i) => (
-          <div key={i} className={styles.skillCategory}>
-            <h3 className={styles.skillCatTitle}>{cat.category}</h3>
-            <div className={styles.skillList}>
-              {cat.items.map((skill, j) => (
-                <span key={j} className={styles.skillItem}>{skill}</span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </section>
+      <SkillsParallax />
 
       <section id="experience" className={styles.experienceSection}>
         <div className={styles.sectionHeader}><span>CAREER HISTORY</span></div>
