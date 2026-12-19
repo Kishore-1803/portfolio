@@ -34,7 +34,7 @@ export interface FeaturedProject {
   category: string;
   summary: string;
   highlight: string;
-  image: string;
+  image?: string;
   imageAlt: string;
   tech: string[];
   link: string;
@@ -42,48 +42,37 @@ export interface FeaturedProject {
 
 export const featuredProjects: FeaturedProject[] = [
   {
-    id: "08",
-    title: "SyngenX — Developer Analytics",
-    category: "Dev Analytics",
-    summary: "Aggregates GitHub activity via OAuth to generate AI-driven individual and team engineering reports.",
-    highlight: "Next.js • FastAPI • Gemini API",
-    image: "/SyngenX.webp",
-    imageAlt: "SyngenX developer analytics platform preview",
-    tech: ["Next.js", "FastAPI", "Supabase", "Gemini API"],
-    link: "https://github.com/Kishore-1803/SyngenX",
+    id: "01",
+    title: "Thala — Intelligent Incident Management",
+    category: "GenAI System",
+    summary:
+      "Intelligent incident management system for automated detection, classification, and resolution tracking using LLM agents.",
+    highlight: "AWS Bedrock • Kafka • Elasticsearch",
+    imageAlt: "Thala intelligent incident management system",
+    tech: ["AWS Bedrock", "Kafka", "Elasticsearch", "AWS Textract"],
+    link: "https://github.com/Kishore-1803/Thala",
   },
   {
-    id: "14",
-    title: "Temporal GNN Fraud Detection",
-    category: "FinTech AI",
-    summary: "GRU-based Temporal Graph Neural Network modeling evolving user trust interactions with zero-leakage features.",
-    highlight: "ROC-AUC 0.89 • PR-AUC 0.71 (Bitcoin OTC)",
-    image: "/Fraud.webp",
-    imageAlt: "Temporal Graph Neural Network financial fraud detection preview",
-    tech: ["PyTorch", "Pandas", "Scikit-learn"],
-    link: "https://github.com/Kishore-1803/Temporal-GNN-for-Financial-Fraud-Detection",
+    id: "11",
+    title: "Nexus Sentinel — AI Governance",
+    category: "AI Governance",
+    summary:
+      "Enterprise AI governance platform monitoring operational intent across collaboration tools to detect compliance risks in real time.",
+    highlight: "Groq AI • Pinecone • AMD ROCm",
+    imageAlt: "Nexus Sentinel AI governance platform",
+    tech: ["FastAPI", "Pinecone", "Groq AI", "AMD ROCm"],
+    link: "https://github.com/Kishore-1803/Nexus-sentinel",
   },
   {
-    id: "05",
-    title: "Xendrix AI Assistant",
-    category: "Multimodal AI",
-    summary: "Multimodal assistant combining persistent chat, FAISS document RAG, data visualization, and Stable Diffusion.",
-    highlight: "PDF / DOCX / CSV RAG + Image Gen",
-    image: "/Xendrix.webp",
-    imageAlt: "Xendrix multimodal AI assistant preview",
-    tech: ["FastAPI", "React", "FAISS", "SentenceTransformers"],
-    link: "https://github.com/Kishore-1803/XendrixAI",
-  },
-  {
-    id: "09",
-    title: "AudioAura — AI Podcast Generator",
-    category: "Voice AI",
-    summary: "Generates context-aware AI podcast episodes from live news and weather data with automated TTS synthesis.",
-    highlight: "Real-Time News + OpenAI / gTTS Audio",
-    image: "/podcast.webp",
-    imageAlt: "AudioAura AI podcast generator preview",
-    tech: ["React.js", "FastAPI", "OpenAI TTS", "Vercel"],
-    link: "https://github.com/Kishore-1803/AudioAura-Frontend",
+    id: "10",
+    title: "VigilanceStream — Security Monitoring",
+    category: "Security AI",
+    summary:
+      "Autonomous real-time security monitoring engine leveraging Groq Compound AI and Kafka to detect threats and block malicious actors instantly.",
+    highlight: "Groq AI • Apache Kafka • Next.js",
+    imageAlt: "VigilanceStream real-time security monitoring engine",
+    tech: ["Groq AI", "Kafka", "Next.js", "Supabase"],
+    link: "https://github.com/Kishore-1803/VigilanceStream",
   },
 ];
 

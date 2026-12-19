@@ -509,3 +509,238 @@ export function createGpuRackFrontTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+
+export function createAboutWhiteboardTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Subtle top bar
+  ctx.fillStyle = "#0284c7";
+  ctx.fillRect(0, 0, 1024, 16);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 40px sans-serif";
+  ctx.fillText("ABOUT ME — KISHORE BALAJI", 48, 82);
+
+  ctx.fillStyle = "#0284c7";
+  ctx.font = "bold 24px monospace";
+  ctx.fillText("AI & Full-Stack Engineer • B.Tech AI (Amrita Vishwa Vidyapeetham)", 48, 128);
+
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(48, 152);
+  ctx.lineTo(976, 152);
+  ctx.stroke();
+
+  const lines = [
+    "• 4th Year B.Tech AI  |  CGPA: 8.26",
+    "• 19 Shipped AI, ML & Full-Stack Systems",
+    "• 3 Internships: DigiSignals • MuxGrow • TechZeeb",
+    "• Core Focus: Hybrid LLM Routing, RAG, Kafka, Next.js, FastAPI",
+    "• Hackathons: PEC Hacks 4.0 (Top 10) • SuperHack (Runner Up)",
+  ];
+
+  ctx.fillStyle = "#1e293b";
+  ctx.font = "25px sans-serif";
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, 56, 196 + idx * 42);
+  });
+
+  // Sticky note in bottom-right clear of all bullet lines
+  ctx.fillStyle = "#fef08a";
+  ctx.fillRect(740, 396, 224, 96);
+  ctx.fillStyle = "#334155";
+  ctx.font = "bold 20px monospace";
+  ctx.fillText("OPEN TO WORK", 768, 438);
+  ctx.font = "18px monospace";
+  ctx.fillText("AI / SWE Roles", 768, 468);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createArcadeScreenTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.fillStyle = "#090d1a";
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.strokeStyle = "rgba(127, 231, 255, 0.16)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 256; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 256);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(256, i);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#7fe7ff";
+  ctx.font = "bold 26px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("NEURAL", 128, 76);
+  ctx.fillStyle = "#b9a6ff";
+  ctx.fillText("SNAKE", 128, 108);
+
+  // Snake preview blocks
+  ctx.fillStyle = "#00b8d4";
+  ctx.fillRect(64, 144, 24, 24);
+  ctx.fillRect(92, 144, 24, 24);
+  ctx.fillStyle = "#7fe7ff";
+  ctx.fillRect(120, 144, 24, 24);
+  // Purple token
+  ctx.fillStyle = "#bd00ff";
+  ctx.beginPath();
+  ctx.arc(182, 156, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 16px monospace";
+  ctx.fillText("CLICK TO PLAY", 128, 214);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+
+export function createPcFrontRgbTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+
+  // Matte black front bezel
+  ctx.fillStyle = "#161920";
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Side mesh intake perforation
+  ctx.fillStyle = "#0d0f14";
+  for (let y = 14; y < 498; y += 10) {
+    ctx.fillRect(10, y, 22, 5);
+  }
+
+  // Rainbow gradient matching reference photo
+  const grad = ctx.createLinearGradient(0, 40, 0, 480);
+  grad.addColorStop(0, "#22d3ee");
+  grad.addColorStop(0.25, "#f472b6");
+  grad.addColorStop(0.5, "#38bdf8");
+  grad.addColorStop(0.75, "#facc15");
+  grad.addColorStop(1, "#f472b6");
+
+  // Upper chevron slash (>)
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(72, 24);
+  ctx.lineTo(192, 138);
+  ctx.lineTo(54, 345);
+  ctx.stroke();
+
+  // Lower chevron slash (<)
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(156, 265);
+  ctx.lineTo(118, 415);
+  ctx.lineTo(188, 492);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createRgbFanTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.clearRect(0, 0, 256, 256);
+  const cx = 128;
+  const cy = 128;
+
+  const colors = ["#22d3ee", "#3b82f6", "#a855f7", "#ec4899", "#f97316", "#facc15", "#4ade80"];
+  const step = (Math.PI * 2) / colors.length;
+  colors.forEach((col, i) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 114, i * step, (i + 1) * step + 0.05);
+    ctx.closePath();
+    ctx.fillStyle = col;
+    ctx.fill();
+  });
+
+  // Dark fan hub
+  ctx.beginPath();
+  ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+  ctx.fillStyle = "#11151d";
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createKeyboardTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 180;
+  const ctx = canvas.getContext("2d")!;
+
+  // Rainbow RGB underglow base
+  const rgb = ctx.createLinearGradient(0, 0, 512, 0);
+  rgb.addColorStop(0, "#fb7185");
+  rgb.addColorStop(0.25, "#facc15");
+  rgb.addColorStop(0.48, "#4ade80");
+  rgb.addColorStop(0.72, "#38bdf8");
+  rgb.addColorStop(1, "#c084fc");
+  ctx.fillStyle = rgb;
+  ctx.fillRect(0, 0, 512, 180);
+
+  // White outer bezel
+  ctx.strokeStyle = "#f1f5f9";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 504, 172);
+
+  // Crisp white keycaps with rainbow peeking through gaps
+  ctx.fillStyle = "#f8fafc";
+  const rows = 5;
+  const cols = 15;
+  const padX = 14;
+  const padY = 14;
+  const keyW = (512 - padX * 2) / cols;
+  const keyH = (180 - padY * 2) / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (r === 4 && c >= 4 && c <= 8) {
+        if (c === 4) {
+          ctx.fillRect(padX + c * keyW + 2, padY + r * keyH + 2, keyW * 5 - 4, keyH - 5);
+        }
+        continue;
+      }
+      ctx.fillRect(padX + c * keyW + 2, padY + r * keyH + 2, keyW - 5, keyH - 5);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

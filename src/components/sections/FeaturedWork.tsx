@@ -106,17 +106,19 @@ export default function FeaturedWork() {
       <div className={styles.featuredGrid}>
         {featuredProjects.map((project) => (
           <article key={project.id} className={styles.featuredCard}>
-            <div className={styles.featuredImageWrap}>
-              <Image
-                src={project.image}
-                alt={project.imageAlt}
-                fill
-                sizes="(max-width: 768px) 92vw, (max-width: 1100px) 46vw, 23vw"
-                className={styles.featuredImage}
-              />
-              <div className={styles.featuredImageOverlay} />
-              <span className={styles.featuredBadge}>{project.category}</span>
-            </div>
+            {project.image && (
+              <div className={styles.featuredImageWrap}>
+                <Image
+                  src={project.image}
+                  alt={project.imageAlt}
+                  fill
+                  sizes="(max-width: 768px) 92vw, (max-width: 1100px) 46vw, 23vw"
+                  className={styles.featuredImage}
+                />
+                <div className={styles.featuredImageOverlay} />
+                <span className={styles.featuredBadge}>{project.category}</span>
+              </div>
+            )}
 
             <div className={styles.featuredBody}>
               <h3 className={styles.featuredTitle}>{project.title}</h3>

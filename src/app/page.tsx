@@ -28,7 +28,7 @@ const ExperienceTimeline = dynamic(() => import("../components/sections/Experien
 const AILabView = dynamic(() => import("../components/lab/AILabView"), { ssr: false });
 
 export default function Home() {
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState("dark");
   const [openBook, setOpenBook] = useState<number | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const [mobileCardIndex, setMobileCardIndex] = useState(0);

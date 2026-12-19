@@ -5,10 +5,15 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import {
+  createAboutWhiteboardTexture,
+  createArcadeScreenTexture,
   createCornerAoTexture,
   createGpuRackFrontTexture,
+  createKeyboardTexture,
   createMarbleTileTexture,
+  createPcFrontRgbTexture,
   createQuiltedDuvetTexture,
+  createRgbFanTexture,
   createShaggyRugTexture,
   createSkyTexture,
   createTabletScreenTexture,
@@ -25,12 +30,13 @@ const LabPostprocessing = lazy(() => import("./LabPostprocessing"));
 // Single flag to toggle postprocessing quickly for testing
 const ENABLE_POSTPROCESSING = false;
 
-export type LabStation = "projects" | "experience" | "contact";
+export type LabStation = "projects" | "experience" | "contact" | "arcade";
 
 interface AILabSceneProps {
   theme: string;
   activeStation: LabStation | null;
   onSelectStation: (station: LabStation) => void;
+  onToggleTheme: () => void;
   isActive: boolean;
 }
 
@@ -38,12 +44,29 @@ const STATION_CAMERAS: Record<
   LabStation,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  projects: { pos: [-1.45, 2.15, -0.45], target: [-1.95, 1.15, -3.2] },
-  experience: { pos: [-0.95, 1.85, -0.85], target: [0.82, 0.95, -3.15] },
-  contact: { pos: [-1.1, 1.95, 2.45], target: [0.95, 1.1, 0.65] },
+  projects: { pos: [-1.45, 1.75, -0.85], target: [-1.85, 1.15, -3.18] },
+  experience: { pos: [-0.35, 1.65, -0.95], target: [0.82, 1.05, -3.18] },
+  contact: { pos: [1.35, 1.65, 1.35], target: [3.25, 1.05, 3.25] },
+  arcade: { pos: [1.05, 1.55, 1.45], target: [1.05, 1.3, 3.65] },
 };
 
-const OVERVIEW_TARGET = new THREE.Vector3(-0.1, 1.15, -0.5);
+const OVERVIEW_TARGET = new THREE.Vector3(0.25, 1.35, -1.65);
+
+// Hard interior bounds so the camera can never exit the room walls, floor, or ceiling
+const ROOM_CAM_BOUNDS = {
+  minX: -4.1,
+  maxX: 3.85,
+  minY: 0.7,
+  maxY: 3.65,
+  minZ: -3.4,
+  maxZ: 3.75,
+};
+
+function clampInsideRoom(v: THREE.Vector3) {
+  v.x = THREE.MathUtils.clamp(v.x, ROOM_CAM_BOUNDS.minX, ROOM_CAM_BOUNDS.maxX);
+  v.y = THREE.MathUtils.clamp(v.y, ROOM_CAM_BOUNDS.minY, ROOM_CAM_BOUNDS.maxY);
+  v.z = THREE.MathUtils.clamp(v.z, ROOM_CAM_BOUNDS.minZ, ROOM_CAM_BOUNDS.maxZ);
+}
 
 function FloatingStationLabel({
   title,
@@ -178,23 +201,30 @@ function BedroomLabWorld({
   theme,
   activeStation,
   onSelectStation,
+  onToggleTheme,
 }: {
   theme: string;
   activeStation: LabStation | null;
   onSelectStation: (station: LabStation) => void;
+  onToggleTheme: () => void;
 }) {
   const { camera, gl } = useThree();
   const [hovered, setHovered] = useState<LabStation | null>(null);
   const isLight = theme === "light";
 
-  // Pulled back ~8% so desk legs & left floor corner are fully framed above dock
-  const baseAzimuth = -Math.PI / 4;
-  const basePolar = 0.96;
-  const orbitRef = useRef({ azimuth: baseAzimuth, polar: basePolar, distance: 13.7 });
+  // First-person walkthrough state (starts inside the room at eye level)
+  const playerPosRef = useRef(new THREE.Vector3(-2.4, 1.75, 2.3));
+  const yawRef = useRef(-0.62); // facing toward Desk, GPU Rack & Bed
+  const pitchRef = useRef(-0.08);
   const dragRef = useRef({ dragging: false, x: 0, y: 0 });
-  const lookTargetRef = useRef(OVERVIEW_TARGET.clone());
-  const desiredPosRef = useRef(new THREE.Vector3(-7.7, 5.9, 7.7));
+  const keysRef = useRef<Set<string>>(new Set());
+  const desiredPosRef = useRef(new THREE.Vector3(-2.4, 1.75, 2.3));
   const desiredLookRef = useRef(OVERVIEW_TARGET.clone());
+  const lookTargetRef = useRef(OVERVIEW_TARGET.clone());
+  const forwardRef = useRef(new THREE.Vector3());
+  const rightRef = useRef(new THREE.Vector3());
+  const moveVecRef = useRef(new THREE.Vector3());
+  const upVecRef = useRef(new THREE.Vector3(0, 1, 0));
 
   // Animated refs
   const ceilingFanRef = useRef<THREE.Group>(null);
@@ -203,6 +233,101 @@ function BedroomLabWorld({
   const gpuLedRef = useRef<THREE.Mesh>(null);
   const holoEnvRef = useRef<THREE.Group>(null);
   const blindsRef = useRef<THREE.InstancedMesh>(null);
+  const [acOn, setAcOn] = useState(false);
+  const [acTemp, setAcTemp] = useState(22);
+  const acFlapRef = useRef<THREE.Mesh>(null);
+  const acAirRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const [acDisplayTex, setAcDisplayTex] = useState<THREE.CanvasTexture | null>(null);
+  const [remoteDisplayTex, setRemoteDisplayTex] = useState<THREE.CanvasTexture | null>(null);
+
+  const acCanvasRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null>(null);
+  const remCanvasRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null>(null);
+
+  useEffect(() => {
+    const acCanvas = document.createElement("canvas");
+    acCanvas.width = 512;
+    acCanvas.height = 160;
+    const acCtx = acCanvas.getContext("2d")!;
+    const at = new THREE.CanvasTexture(acCanvas);
+    at.colorSpace = THREE.SRGBColorSpace;
+    acCanvasRef.current = { canvas: acCanvas, ctx: acCtx, tex: at };
+    setAcDisplayTex(at);
+
+    const remCanvas = document.createElement("canvas");
+    remCanvas.width = 256;
+    remCanvas.height = 148;
+    const remCtx = remCanvas.getContext("2d")!;
+    const rt = new THREE.CanvasTexture(remCanvas);
+    rt.colorSpace = THREE.SRGBColorSpace;
+    remCanvasRef.current = { canvas: remCanvas, ctx: remCtx, tex: rt };
+    setRemoteDisplayTex(rt);
+
+    return () => {
+      at.dispose();
+      rt.dispose();
+      acCanvasRef.current = null;
+      remCanvasRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (acCanvasRef.current) {
+      const { ctx: acCtx, tex: at } = acCanvasRef.current;
+      acCtx.fillStyle = "#f4f6fa";
+      acCtx.fillRect(0, 0, 512, 160);
+
+      // Subtle minimal left brand badge
+      acCtx.fillStyle = "#0284c7";
+      acCtx.fillRect(36, 40, 62, 18);
+      acCtx.fillStyle = "#ffffff";
+      acCtx.font = "bold 10px sans-serif";
+      acCtx.textAlign = "center";
+      acCtx.fillText("AI COOL", 67, 53);
+
+      // Centered hidden-LED temperature digits when ON
+      if (acOn) {
+        acCtx.fillStyle = acTemp <= 20 ? "#0284c7" : acTemp <= 25 ? "#0ea5e9" : "#f59e0b";
+        acCtx.font = "bold 52px monospace";
+        acCtx.textAlign = "center";
+        acCtx.fillText(`${acTemp}°C`, 256, 98);
+      }
+      at.needsUpdate = true;
+    }
+
+    if (remCanvasRef.current) {
+      const { ctx: remCtx, tex: rt } = remCanvasRef.current;
+      remCtx.fillStyle = acOn ? "#dce7e4" : "#cbd5e1";
+      remCtx.fillRect(0, 0, 256, 148);
+      remCtx.strokeStyle = "#64748b";
+      remCtx.lineWidth = 4;
+      remCtx.strokeRect(2, 2, 252, 144);
+
+      remCtx.fillStyle = "#334155";
+      remCtx.fillRect(10, 10, 236, 24);
+      remCtx.fillStyle = "#f8fafc";
+      remCtx.font = "bold 13px monospace";
+      remCtx.textAlign = "left";
+      remCtx.fillText("MODE  SPEED  SWING", 18, 27);
+      remCtx.fillText("TEMP", 192, 27);
+
+      remCtx.fillStyle = acOn ? "#0f172a" : "#64748b";
+      remCtx.font = "bold 20px monospace";
+      remCtx.fillText(acOn ? "COOL" : "OFF", 18, 76);
+      remCtx.font = "15px monospace";
+      remCtx.fillText(acOn ? "AUTO" : "---", 20, 104);
+
+      remCtx.strokeStyle = "#334155";
+      remCtx.lineWidth = 3;
+      remCtx.strokeRect(142, 42, 98, 92);
+      remCtx.fillStyle = acOn ? "#0f172a" : "#64748b";
+      remCtx.font = "bold 54px monospace";
+      remCtx.textAlign = "center";
+      remCtx.fillText(acOn ? `${acTemp}` : "--", 186, 102);
+      remCtx.font = "bold 16px monospace";
+      remCtx.fillText("°C", 224, 122);
+      rt.needsUpdate = true;
+    }
+  }, [acOn, acTemp, acDisplayTex, remoteDisplayTex]);
 
   const palette = isLight
     ? {
@@ -233,6 +358,11 @@ function BedroomLabWorld({
     duvet: THREE.CanvasTexture;
     tabletTex: THREE.CanvasTexture;
     gpuRackTex: THREE.CanvasTexture;
+    aboutBoardTex: THREE.CanvasTexture;
+    arcadeTex: THREE.CanvasTexture;
+    pcFrontTex: THREE.CanvasTexture;
+    rgbFanTex: THREE.CanvasTexture;
+    keyboardTex: THREE.CanvasTexture;
     codeTex: THREE.CanvasTexture;
     lossTex: THREE.CanvasTexture;
     dashTex: THREE.CanvasTexture;
@@ -249,6 +379,11 @@ function BedroomLabWorld({
     const duvet = createQuiltedDuvetTexture();
     const tabletTex = createTabletScreenTexture();
     const gpuRackTex = createGpuRackFrontTexture();
+    const aboutBoardTex = createAboutWhiteboardTexture();
+    const arcadeTex = createArcadeScreenTexture();
+    const pcFrontTex = createPcFrontRgbTexture();
+    const rgbFanTex = createRgbFanTexture();
+    const keyboardTex = createKeyboardTexture();
 
     const codeCanvas = document.createElement("canvas");
     codeCanvas.width = 512;
@@ -284,6 +419,11 @@ function BedroomLabWorld({
       duvet,
       tabletTex,
       gpuRackTex,
+      aboutBoardTex,
+      arcadeTex,
+      pcFrontTex,
+      rgbFanTex,
+      keyboardTex,
       codeTex,
       lossTex,
       dashTex,
@@ -311,6 +451,11 @@ function BedroomLabWorld({
       duvet.dispose();
       tabletTex.dispose();
       gpuRackTex.dispose();
+      aboutBoardTex.dispose();
+      arcadeTex.dispose();
+      pcFrontTex.dispose();
+      rgbFanTex.dispose();
+      keyboardTex.dispose();
       codeTex.dispose();
       lossTex.dispose();
       dashTex.dispose();
@@ -372,11 +517,9 @@ function BedroomLabWorld({
     };
   }, [hovered, gl]);
 
-  // Clamped +/- 20 deg orbit drag
+  // Drag to look around + WASD / Arrow keys to walk + Scroll wheel to step forward/back
   useEffect(() => {
     const dom = gl.domElement;
-    const maxAzimuthOffset = THREE.MathUtils.degToRad(20);
-    const maxPolarOffset = THREE.MathUtils.degToRad(12);
 
     const onPointerDown = (e: PointerEvent) => {
       dragRef.current = { dragging: true, x: e.clientX, y: e.clientY };
@@ -389,15 +532,11 @@ function BedroomLabWorld({
       dragRef.current.x = e.clientX;
       dragRef.current.y = e.clientY;
 
-      orbitRef.current.azimuth = THREE.MathUtils.clamp(
-        orbitRef.current.azimuth - dx * 0.004,
-        baseAzimuth - maxAzimuthOffset,
-        baseAzimuth + maxAzimuthOffset
-      );
-      orbitRef.current.polar = THREE.MathUtils.clamp(
-        orbitRef.current.polar - dy * 0.0035,
-        basePolar - maxPolarOffset,
-        basePolar + maxPolarOffset
+      yawRef.current -= dx * 0.0045;
+      pitchRef.current = THREE.MathUtils.clamp(
+        pitchRef.current - dy * 0.004,
+        -0.75,
+        0.72
       );
     };
     const onPointerUp = () => {
@@ -407,47 +546,123 @@ function BedroomLabWorld({
     const onWheel = (e: WheelEvent) => {
       if (activeStation) return;
       e.preventDefault();
-      orbitRef.current.distance = THREE.MathUtils.clamp(
-        orbitRef.current.distance + e.deltaY * 0.008,
-        6.5,
-        18.0
+      // Step forward / backward along look direction (horizontal)
+      const fwd = new THREE.Vector3(
+        Math.sin(yawRef.current),
+        0,
+        -Math.cos(yawRef.current)
       );
+      playerPosRef.current.addScaledVector(fwd, -e.deltaY * 0.0025);
+      clampInsideRoom(playerPosRef.current);
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        activeStation ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (
+        [
+          "w",
+          "a",
+          "s",
+          "d",
+          "arrowup",
+          "arrowdown",
+          "arrowleft",
+          "arrowright",
+          "shift",
+        ].includes(key)
+      ) {
+        if (key.startsWith("arrow")) e.preventDefault();
+        keysRef.current.add(key);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+    const onBlur = () => keysRef.current.clear();
 
     dom.addEventListener("pointerdown", onPointerDown);
     dom.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
     return () => {
       dom.removeEventListener("pointerdown", onPointerDown);
       dom.removeEventListener("wheel", onWheel);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
     };
-  }, [gl, activeStation, hovered, baseAzimuth, basePolar]);
+  }, [gl, activeStation, hovered]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
-    const lerpFactor = 1 - Math.exp(-5.5 * dt);
+    const lerpFactor = 1 - Math.exp(-7.5 * dt);
 
     if (activeStation) {
       const targetCam = STATION_CAMERAS[activeStation];
       desiredPosRef.current.set(...targetCam.pos);
       desiredLookRef.current.set(...targetCam.target);
     } else {
-      const sway = Math.sin(t * 0.35) * 0.02;
-      const az = orbitRef.current.azimuth + sway;
-      const { polar, distance } = orbitRef.current;
+      const keys = keysRef.current;
+      const forwardInput =
+        (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
+        (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
+      const strafeInput =
+        (keys.has("d") || keys.has("arrowright") ? 1 : 0) -
+        (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+
+      const isMoving = forwardInput !== 0 || strafeInput !== 0;
+      const speed = keys.has("shift") ? 4.2 : 2.6;
+
+      // Compute horizontal forward & right vectors from yaw
+      forwardRef.current
+        .set(Math.sin(yawRef.current), 0, -Math.cos(yawRef.current))
+        .normalize();
+      rightRef.current
+        .crossVectors(forwardRef.current, upVecRef.current)
+        .normalize();
+
+      if (isMoving) {
+        moveVecRef.current
+          .set(0, 0, 0)
+          .addScaledVector(forwardRef.current, forwardInput)
+          .addScaledVector(rightRef.current, strafeInput)
+          .normalize()
+          .multiplyScalar(speed * dt);
+        playerPosRef.current.add(moveVecRef.current);
+        clampInsideRoom(playerPosRef.current);
+      }
+
+      const bob = isMoving ? Math.sin(t * 9.5) * 0.025 : 0;
       desiredPosRef.current.set(
-        Math.sin(polar) * Math.sin(az) * distance,
-        Math.cos(polar) * distance + 0.3,
-        Math.sin(polar) * Math.cos(az) * distance
+        playerPosRef.current.x,
+        playerPosRef.current.y + bob,
+        playerPosRef.current.z
       );
-      desiredLookRef.current.copy(OVERVIEW_TARGET);
+
+      const cosPitch = Math.cos(pitchRef.current);
+      desiredLookRef.current.set(
+        desiredPosRef.current.x + Math.sin(yawRef.current) * cosPitch * 3.0,
+        desiredPosRef.current.y + Math.sin(pitchRef.current) * 3.0,
+        desiredPosRef.current.z - Math.cos(yawRef.current) * cosPitch * 3.0
+      );
     }
 
+    // Never allow walking/zooming outside the room
+    clampInsideRoom(desiredPosRef.current);
     camera.position.lerp(desiredPosRef.current, lerpFactor);
+    clampInsideRoom(camera.position);
     lookTargetRef.current.lerp(desiredLookRef.current, lerpFactor);
     camera.lookAt(lookTargetRef.current);
 
@@ -469,6 +684,24 @@ function BedroomLabWorld({
       holoEnvRef.current.position.y = 1.32 + Math.sin(t * 2.1) * 0.05;
       holoEnvRef.current.quaternion.copy(camera.quaternion);
     }
+
+    // AC vent flap open/close + cool air streams when ON
+    if (acFlapRef.current) {
+      const targetRot = acOn ? 0.65 : 0;
+      acFlapRef.current.rotation.z += (targetRot - acFlapRef.current.rotation.z) * 0.1;
+    }
+    acAirRefs.current.forEach((stream, i) => {
+      if (!stream) return;
+      if (!acOn) {
+        stream.visible = false;
+        return;
+      }
+      stream.visible = true;
+      const phase = (t * 0.9 + i * 0.33) % 1;
+      stream.position.x = -0.26 - phase * 1.15;
+      stream.position.y = -0.14 - phase * 0.72;
+      (stream.material as THREE.MeshBasicMaterial).opacity = Math.sin(phase * Math.PI) * 0.24;
+    });
   });
 
   if (!textures) return null;
@@ -508,7 +741,7 @@ function BedroomLabWorld({
         color={palette.cyan}
       />
       <pointLight
-        position={[3.1, 2.1, -1.6]}
+        position={[3.6, 2.1, -1.6]}
         intensity={isLight ? 0.65 : 1.5}
         distance={4.8}
         color={palette.lavender}
@@ -530,9 +763,9 @@ function BedroomLabWorld({
 
       {/* ═════════ CUTAWAY ROOM SHELL ═════════ */}
       <group>
-        {/* Glossy White Marble Tile Floor (#eceaf2 warm white, roughness ~0.12) */}
-        <mesh position={[0, -0.1, 0]} receiveShadow>
-          <boxGeometry args={[8.4, 0.2, 8.4]} />
+        {/* Glossy White Marble Tile Floor (9.6 x 8.6 for a more spacious room) */}
+        <mesh position={[-0.1, -0.1, 0.15]} receiveShadow>
+          <boxGeometry args={[9.6, 0.2, 8.6]} />
           <meshStandardMaterial
             map={textures.marble}
             color="#eceaf2"
@@ -541,12 +774,8 @@ function BedroomLabWorld({
           />
         </mesh>
 
-        {/* Soft baked AO floor shadows under rug, bed, desk, GPU stack */}
-        <mesh position={[0.45, 0.004, 1.55]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[4.55, 3.95]} />
-          <meshBasicMaterial color="#1e1b2e" transparent opacity={isLight ? 0.08 : 0.18} depthWrite={false} />
-        </mesh>
-        <mesh position={[-2.05, 0.005, -3.2]} rotation={[-Math.PI / 2, 0, 0]}>
+        {/* Soft baked AO floor shadows under bed, desk, GPU stack */}
+        <mesh position={[-1.85, 0.005, -3.18]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[4.3, 1.15]} />
           <meshBasicMaterial color="#1e1b2e" transparent opacity={isLight ? 0.07 : 0.18} depthWrite={false} />
         </mesh>
@@ -559,36 +788,212 @@ function BedroomLabWorld({
           <meshBasicMaterial color="#1e1b2e" transparent opacity={isLight ? 0.09 : 0.22} depthWrite={false} />
         </mesh>
 
-        {/* Back-Left Wall (z = -4.0) */}
-        <mesh position={[0, 2.0, -4.0]} receiveShadow>
-          <boxGeometry args={[8.4, 4.2, 0.2]} />
+        {/* Back-Left Wall (z = -3.9) — inward FrontSide so orbiting behind doesn't block view */}
+        <mesh position={[-0.1, 2.0, -3.9]} receiveShadow>
+          <planeGeometry args={[9.6, 4.2]} />
           <meshStandardMaterial map={textures.wallTex} roughness={0.88} />
         </mesh>
-        {/* Back-Right Wall (x = +4.0) */}
-        <mesh position={[4.0, 2.0, 0]} receiveShadow>
-          <boxGeometry args={[0.2, 4.2, 8.4]} />
+        {/* Back-Right Wall (x = +4.4) — inward FrontSide */}
+        <mesh position={[4.4, 2.0, 0.15]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+          <planeGeometry args={[8.6, 4.2]} />
           <meshStandardMaterial map={textures.wallTex} roughness={0.88} />
         </mesh>
 
+        {/* Left Wall OPPOSITE the Bed (x = -4.65, extra room clearance so desk never sinks into wall!) */}
+        <group position={[-4.65, 0, 0.15]}>
+          <mesh position={[0, 2.0, 0]} rotation={[0, Math.PI / 2, 0]} receiveShadow>
+            <planeGeometry args={[8.6, 4.2]} />
+            <meshStandardMaterial map={textures.wallTex} roughness={0.88} />
+          </mesh>
+          {/* Baseboard */}
+          <mesh position={[0.04, 0.09, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[8.5, 0.18]} />
+            <meshStandardMaterial color={palette.trim} roughness={0.5} />
+          </mesh>
+          {/* Whiteboard with ABOUT ME info (facing +X into the room) */}
+          <group position={[0.06, 2.15, 0.2]} rotation={[0, Math.PI / 2, 0]}>
+            {/* Frame */}
+            <mesh position={[0, 0, -0.02]}>
+              <planeGeometry args={[3.35, 1.78]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.35} roughness={0.4} />
+            </mesh>
+            {/* Board surface */}
+            <mesh position={[0, 0, 0]}>
+              <planeGeometry args={[3.18, 1.62]} />
+              <meshStandardMaterial map={textures.aboutBoardTex} roughness={0.38} />
+            </mesh>
+            {/* Marker tray */}
+            <mesh position={[0, -0.86, 0.04]}>
+              <boxGeometry args={[1.6, 0.05, 0.09]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.4} />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Front Wall with Room DOOR (z = +4.3, inward-facing so isometric camera sees right through it!) */}
+        <group position={[-0.1, 0, 4.3]}>
+          <mesh position={[0, 2.0, 0]} rotation={[0, Math.PI, 0]} receiveShadow>
+            <planeGeometry args={[9.6, 4.2]} />
+            <meshStandardMaterial map={textures.wallTex} roughness={0.88} />
+          </mesh>
+          {/* Baseboard */}
+          <mesh position={[0, 0.09, -0.04]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[9.5, 0.18]} />
+            <meshStandardMaterial color={palette.trim} roughness={0.5} />
+          </mesh>
+          {/* Room Door (centered-left) */}
+          <group position={[-1.4, 1.18, -0.05]} rotation={[0, Math.PI, 0]}>
+            {/* Outer door frame */}
+            <mesh position={[0, 0, -0.02]}>
+              <planeGeometry args={[1.42, 2.42]} />
+              <meshStandardMaterial color={palette.trim} roughness={0.5} />
+            </mesh>
+            {/* Door slab (warm wood tone) */}
+            <mesh key="room-door-slab" position={[0, -0.03, 0]}>
+              <planeGeometry args={[1.24, 2.28]} />
+              <meshStandardMaterial
+                key="door-slab-mat"
+                map={null}
+                color={isLight ? "#c69f78" : "#6b5442"}
+                roughness={0.62}
+              />
+            </mesh>
+            {/* Upper & lower inset panel frames */}
+            <mesh position={[0, 0.52, 0.01]}>
+              <planeGeometry args={[0.82, 0.72]} />
+              <meshStandardMaterial color={isLight ? "#b88f67" : "#5c4737"} roughness={0.7} />
+            </mesh>
+            <mesh position={[0, -0.52, 0.01]}>
+              <planeGeometry args={[0.82, 0.72]} />
+              <meshStandardMaterial color={isLight ? "#b88f67" : "#5c4737"} roughness={0.7} />
+            </mesh>
+            {/* Metallic Door Handle */}
+            <mesh position={[0.46, -0.08, 0.045]}>
+              <sphereGeometry args={[0.045, 12, 12]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.22} />
+            </mesh>
+            {/* Interactive 3D Light Switch (toggles Dark/Light mode!) */}
+            <group
+              position={[0.94, 0.08, 0.015]}
+              onPointerOver={(e) => {
+                e.stopPropagation();
+                gl.domElement.style.cursor = "pointer";
+              }}
+              onPointerOut={() => {
+                gl.domElement.style.cursor = hovered ? "pointer" : "grab";
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleTheme();
+              }}
+            >
+              {/* Raised faceplate */}
+              <RoundedBox args={[0.16, 0.24, 0.022]} radius={0.008}>
+                <meshStandardMaterial color="#f1f5f9" roughness={0.35} />
+              </RoundedBox>
+              {/* Inner bezel cutout */}
+              <mesh position={[0, 0, 0.012]}>
+                <boxGeometry args={[0.072, 0.13, 0.008]} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.45} />
+              </mesh>
+              {/* Rocker toggle paddle (tilts up for Light ON, down for Dark OFF) */}
+              <mesh position={[0, 0, 0.02]} rotation={[isLight ? -0.26 : 0.26, 0, 0]}>
+                <boxGeometry args={[0.056, 0.11, 0.022]} />
+                <meshStandardMaterial color="#ffffff" roughness={0.28} />
+              </mesh>
+              {/* Tiny glowing status LED */}
+              <mesh position={[0, -0.09, 0.014]}>
+                <sphereGeometry args={[0.009, 8, 8]} />
+                <meshStandardMaterial
+                  color={isLight ? "#22c55e" : "#7fe7ff"}
+                  emissive={isLight ? "#22c55e" : "#7fe7ff"}
+                  emissiveIntensity={1.6}
+                  toneMapped={false}
+                />
+              </mesh>
+              {/* Top & bottom screws */}
+              <mesh position={[0, 0.088, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.007, 0.007, 0.006, 8]} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.7} />
+              </mesh>
+              <mesh position={[0, -0.068, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.007, 0.007, 0.006, 8]} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.7} />
+              </mesh>
+            </group>
+          </group>
+        </group>
+
+        {/* Ceiling / Roof (y = 4.1, downward-facing FrontSide) */}
+        <group position={[-0.1, 4.1, 0.15]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[9.6, 8.6]} />
+            <meshStandardMaterial color={isLight ? "#f6f5fa" : "#2e354a"} roughness={0.9} />
+          </mesh>
+          {/* Ceiling AC vent grille (matching reference photo) */}
+          <mesh position={[-0.75, -0.01, -0.55]} rotation={[Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.72, 0.52]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.5} />
+          </mesh>
+        </group>
+
         {/* Ceiling Edges */}
-        <mesh position={[0, 4.08, -3.9]}>
-          <boxGeometry args={[8.4, 0.14, 0.24]} />
+        <mesh position={[-0.1, 4.08, -3.86]}>
+          <boxGeometry args={[9.6, 0.14, 0.24]} />
           <meshStandardMaterial color={palette.trim} roughness={0.6} />
         </mesh>
-        <mesh position={[3.9, 4.08, 0]}>
-          <boxGeometry args={[0.24, 0.14, 8.4]} />
+        <mesh position={[4.3, 4.08, 0.15]}>
+          <boxGeometry args={[0.24, 0.14, 8.6]} />
           <meshStandardMaterial color={palette.trim} roughness={0.6} />
         </mesh>
 
         {/* White Baseboards */}
-        <mesh position={[0, 0.09, -3.88]}>
-          <boxGeometry args={[8.1, 0.18, 0.05]} />
+        <mesh position={[-0.1, 0.09, -3.84]}>
+          <boxGeometry args={[9.4, 0.18, 0.05]} />
           <meshStandardMaterial color={palette.trim} roughness={0.5} />
         </mesh>
-        <mesh position={[3.88, 0.09, 0]}>
-          <boxGeometry args={[0.05, 0.18, 8.1]} />
+        <mesh position={[4.32, 0.09, 0.15]}>
+          <boxGeometry args={[0.05, 0.18, 8.5]} />
           <meshStandardMaterial color={palette.trim} roughness={0.5} />
         </mesh>
+
+        {/* Corner Indoor Potted Plant (between Door & About Me whiteboard) */}
+        <group position={[-3.95, 0, 3.65]}>
+          {/* Ceramic planter pot */}
+          <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.28, 0.21, 0.56, 16]} />
+            <meshStandardMaterial color="#e8e3da" roughness={0.62} />
+          </mesh>
+          {/* Rim */}
+          <mesh position={[0, 0.56, 0]}>
+            <cylinderGeometry args={[0.3, 0.28, 0.05, 16]} />
+            <meshStandardMaterial color="#dcd5c9" roughness={0.6} />
+          </mesh>
+          {/* Soil disc */}
+          <mesh position={[0, 0.54, 0]}>
+            <cylinderGeometry args={[0.25, 0.25, 0.04, 14]} />
+            <meshStandardMaterial color="#4a3728" roughness={0.95} />
+          </mesh>
+          {/* Stems + lush leafy clusters */}
+          {[
+            { x: 0, z: 0, h: 0.72, rx: 0, rz: 0, s: 0.24, c: "#15803d" },
+            { x: 0.16, z: 0.1, h: 0.52, rx: 0.22, rz: -0.25, s: 0.2, c: "#16a34a" },
+            { x: -0.15, z: 0.12, h: 0.48, rx: 0.2, rz: 0.24, s: 0.19, c: "#22c55e" },
+            { x: 0.12, z: -0.14, h: 0.56, rx: -0.22, rz: -0.18, s: 0.2, c: "#15803d" },
+            { x: -0.13, z: -0.11, h: 0.45, rx: -0.18, rz: 0.2, s: 0.18, c: "#16a34a" },
+          ].map((leaf, idx) => (
+            <group key={idx} position={[leaf.x * 0.4, 0.56, leaf.z * 0.4]} rotation={[leaf.rx, 0, leaf.rz]}>
+              <mesh position={[0, leaf.h / 2, 0]} castShadow>
+                <cylinderGeometry args={[0.015, 0.022, leaf.h, 8]} />
+                <meshStandardMaterial color="#166534" roughness={0.8} />
+              </mesh>
+              <mesh position={[0, leaf.h, 0]} castShadow>
+                <dodecahedronGeometry args={[leaf.s]} />
+                <meshStandardMaterial color={leaf.c} roughness={0.72} />
+              </mesh>
+            </group>
+          ))}
+        </group>
 
         {/* Corner AO */}
         <mesh position={[3.58, 2.0, -3.89]}>
@@ -599,34 +1004,6 @@ function BedroomLabWorld({
           <planeGeometry args={[0.65, 3.9]} />
           <meshBasicMaterial map={textures.cornerAo} transparent opacity={0.55} depthWrite={false} />
         </mesh>
-      </group>
-
-      {/* ═════════ LARGE FLUFFY WARM-WHITE SHAGGY RUG (#f6f2ea + subtle fringe edge) ═════════ */}
-      <group position={[0.45, 0.015, 1.55]}>
-        {/* Slight fringe edge */}
-        <mesh position={[0, 0.005, 1.84]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[4.12, 0.12]} />
-          <meshStandardMaterial color="#ece5d8" roughness={0.98} />
-        </mesh>
-        <mesh position={[0, 0.005, -1.84]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[4.12, 0.12]} />
-          <meshStandardMaterial color="#ece5d8" roughness={0.98} />
-        </mesh>
-        {[0, 0.014, 0.028, 0.042, 0.056].map((ry, idx) => (
-          <RoundedBox
-            key={idx}
-            args={[4.2 - idx * 0.08, 0.024, 3.6 - idx * 0.08]}
-            radius={0.012}
-            position={[0, ry, 0]}
-            receiveShadow
-          >
-            <meshStandardMaterial
-              map={textures.rug}
-              roughness={0.97}
-              color={idx >= 3 ? "#f6f2ea" : "#ede7dc"}
-            />
-          </RoundedBox>
-        ))}
       </group>
 
       {/* ═════════ WINDOW + INSTANCED HORIZONTAL BLINDS + DAYLIGHT GLOW ═════════ */}
@@ -685,12 +1062,21 @@ function BedroomLabWorld({
         <LedStrip position={[-0.4, 3.42, -3.87]} args={[3.9, 0.05, 0.04]} color={palette.cyan} intensity={1.25} isLight={isLight} />
         <LedStrip position={[1.55, 2.48, -3.87]} args={[0.05, 1.9, 0.04]} color={palette.lavender} intensity={1.25} isLight={isLight} />
         <LedStrip position={[2.72, 1.54, -3.87]} args={[2.4, 0.05, 0.04]} color={palette.lavender} intensity={1.25} isLight={isLight} />
-        {/* Right wall LED strip line (raised above AC unit so zero overlap) */}
-        <LedStrip position={[3.87, 3.55, -1.65]} args={[0.04, 0.05, 4.4]} color={palette.lavender} intensity={1.25} isLight={isLight} />
-        <LedStrip position={[3.87, 2.58, 0.55]} args={[0.04, 1.95, 0.05]} color={palette.cyan} intensity={1.25} isLight={isLight} />
+        {/* Right wall LED strip line (flush against x=4.4 wall, framing AC & wave!) */}
+        <LedStrip position={[4.36, 3.55, -1.25]} args={[0.04, 0.05, 5.2]} color={palette.lavender} intensity={1.25} isLight={isLight} />
+        <LedStrip position={[4.36, 2.05, 1.35]} args={[0.04, 3.0, 0.05]} color={palette.cyan} intensity={1.25} isLight={isLight} />
+        <LedStrip position={[4.36, 0.56, 0.62]} args={[0.04, 0.05, 1.5]} color={palette.lavender} intensity={1.15} isLight={isLight} />
+
+        {/* Subtle vertical architectural accent slats behind bed wall */}
+        {[-2.8, -2.55, -2.3, -2.05, -1.8].map((sz, idx) => (
+          <mesh key={idx} position={[4.37, 1.75, sz]}>
+            <boxGeometry args={[0.03, 3.3, 0.07]} />
+            <meshStandardMaterial color={isLight ? "#cbc6de" : "#3a425e"} roughness={0.75} />
+          </mesh>
+        ))}
 
         {waveGeo && (
-          <mesh geometry={waveGeo} position={[3.85, 2.15, -2.05]}>
+          <mesh geometry={waveGeo} position={[4.34, 2.05, -2.05]}>
             <meshStandardMaterial color="#eef2ff" emissive={palette.lavender} emissiveIntensity={1.45} toneMapped={false} />
           </mesh>
         )}
@@ -713,9 +1099,9 @@ function BedroomLabWorld({
           </mesh>
         </group>
 
-        {/* Floating Shelves + Figurines (far-left wall) */}
+        {/* Floating Shelves + Figurines (aligned with wider left wall) */}
         {[1.65, 2.15].map((sy, idx) => (
-          <group key={idx} position={[-3.75, sy, -3.72]}>
+          <group key={idx} position={[-4.34, sy, -3.68]}>
             <RoundedBox args={[0.55, 0.045, 0.28]} radius={0.012} castShadow>
               <meshStandardMaterial color="#f8fafc" roughness={0.5} />
             </RoundedBox>
@@ -730,14 +1116,180 @@ function BedroomLabWorld({
           </group>
         ))}
 
-        {/* Split AC Unit (positioned clearly below LED strip) */}
-        <group position={[3.68, 2.86, -0.55]}>
-          <RoundedBox args={[0.34, 0.42, 1.55]} radius={0.05} castShadow>
+        {/* Interactive Sleek Split AC Unit (flush on right wall x=4.4, matches reference!) */}
+        <group
+          position={[4.2, 2.86, -0.35]}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            gl.domElement.style.cursor = "pointer";
+          }}
+          onPointerOut={() => {
+            gl.domElement.style.cursor = hovered ? "pointer" : "grab";
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setAcOn((prev) => !prev);
+          }}
+        >
+          {/* Main white rounded housing */}
+          <RoundedBox args={[0.36, 0.44, 1.65]} radius={0.055} castShadow>
+            <meshStandardMaterial color="#f4f6fa" roughness={0.28} />
+          </RoundedBox>
+          {/* Full clean white front panel with centered hidden-LED temp digits */}
+          {acDisplayTex && (
+            <mesh key="ac-front-panel" position={[-0.182, 0.03, 0]} rotation={[0, -Math.PI / 2, 0]}>
+              <planeGeometry args={[1.56, 0.34]} />
+              <meshStandardMaterial
+                key="ac-front-mat"
+                map={acDisplayTex}
+                color="#ffffff"
+                emissive="#ffffff"
+                emissiveMap={acDisplayTex}
+                emissiveIntensity={0.12}
+                roughness={0.25}
+              />
+            </mesh>
+          )}
+          {/* Bottom louver slot */}
+          <mesh position={[-0.18, -0.155, 0]}>
+            <boxGeometry args={[0.02, 0.06, 1.48]} />
+            <meshStandardMaterial color="#cbd5e1" />
+          </mesh>
+          {/* Animated vent flap */}
+          <mesh ref={acFlapRef} position={[-0.188, -0.165, 0]}>
+            <boxGeometry args={[0.015, 0.062, 1.46]} />
+            <meshStandardMaterial color="#eef2f6" roughness={0.28} />
+          </mesh>
+          {/* Cool airflow mist streams when ON */}
+          {[-0.45, 0, 0.45].map((zOff, idx) => (
+            <mesh
+              key={idx}
+              ref={(el) => {
+                acAirRefs.current[idx] = el;
+              }}
+              position={[-0.35, -0.25, zOff]}
+              rotation={[0, 0, -0.52]}
+              visible={false}
+            >
+              <planeGeometry args={[0.85, 0.055]} />
+              <meshBasicMaterial
+                color={acTemp <= 20 ? "#7dd3fc" : acTemp <= 25 ? "#bae6fd" : "#fef3c7"}
+                transparent
+                opacity={0.2}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Square Wall-Mounted Thermostat Controller (flush on right wall, matches reference!) */}
+        <group position={[4.36, 1.62, 0.62]} rotation={[0, -Math.PI / 2, 0]}>
+          {/* Square white body */}
+          <RoundedBox args={[0.42, 0.42, 0.045]} radius={0.02}>
+            <meshStandardMaterial color="#f4f6fa" roughness={0.32} />
+          </RoundedBox>
+          {/* Pale sage/grey backlit LCD screen */}
+          {remoteDisplayTex && (
+            <mesh key="remote-lcd-mesh" position={[0, 0.088, 0.026]}>
+              <planeGeometry args={[0.31, 0.175]} />
+              <meshStandardMaterial
+                key="remote-lcd-mat"
+                map={remoteDisplayTex}
+                color="#ffffff"
+                emissive="#cfe3df"
+                emissiveMap={remoteDisplayTex}
+                emissiveIntensity={0.14}
+                roughness={0.35}
+              />
+            </mesh>
+          )}
+          {/* Left On/Off button (click handler directly on RoundedBox!) */}
+          <RoundedBox
+            args={[0.085, 0.085, 0.026]}
+            radius={0.01}
+            position={[-0.125, -0.095, 0.032]}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              gl.domElement.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              gl.domElement.style.cursor = hovered ? "pointer" : "grab";
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setAcOn((prev) => !prev);
+            }}
+          >
+            <meshStandardMaterial
+              color={acOn ? "#22d3ee" : "#e2e8f0"}
+              emissive={acOn ? "#22d3ee" : "#000000"}
+              emissiveIntensity={acOn ? 0.55 : 0}
+              roughness={0.3}
+            />
+          </RoundedBox>
+          {/* Center D-pad frame */}
+          <RoundedBox args={[0.15, 0.155, 0.018]} radius={0.015} position={[0.01, -0.095, 0.024]}>
+            <meshStandardMaterial color="#e2e8f0" roughness={0.4} />
+          </RoundedBox>
+          {/* Generous clickable Temp UP (+) zone */}
+          <mesh
+            position={[0.01, -0.048, 0.038]}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              gl.domElement.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              gl.domElement.style.cursor = hovered ? "pointer" : "grab";
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setAcOn(true);
+              setAcTemp((t) => Math.min(30, t + 1));
+            }}
+          >
+            <boxGeometry args={[0.12, 0.056, 0.02]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.35} transparent opacity={0.45} />
+          </mesh>
+          <mesh position={[0.01, -0.048, 0.049]}>
+            <coneGeometry args={[0.02, 0.028, 3]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          {/* Generous clickable Temp DOWN (-) zone */}
+          <mesh
+            position={[0.01, -0.142, 0.038]}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              gl.domElement.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              gl.domElement.style.cursor = hovered ? "pointer" : "grab";
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setAcOn(true);
+              setAcTemp((t) => Math.max(16, t - 1));
+            }}
+          >
+            <boxGeometry args={[0.12, 0.056, 0.02]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.35} transparent opacity={0.45} />
+          </mesh>
+          <mesh position={[0.01, -0.142, 0.049]} rotation={[0, 0, Math.PI]}>
+            <coneGeometry args={[0.02, 0.028, 3]} />
+            <meshStandardMaterial color="#0f172a" />
+          </mesh>
+          {/* Center OK button */}
+          <RoundedBox args={[0.052, 0.044, 0.018]} radius={0.008} position={[0.01, -0.095, 0.034]}>
             <meshStandardMaterial color="#f8fafc" roughness={0.35} />
           </RoundedBox>
-          <mesh position={[-0.172, -0.1, 0]}>
-            <boxGeometry args={[0.02, 0.05, 1.35]} />
-            <meshStandardMaterial color="#64748b" />
+          {/* Small Menu / Help decorative buttons on right */}
+          <mesh position={[0.135, -0.07, 0.027]}>
+            <boxGeometry args={[0.042, 0.032, 0.012]} />
+            <meshStandardMaterial color="#cbd5e1" />
+          </mesh>
+          <mesh position={[0.135, -0.125, 0.027]}>
+            <boxGeometry args={[0.042, 0.032, 0.012]} />
+            <meshStandardMaterial color="#cbd5e1" />
           </mesh>
         </group>
 
@@ -778,9 +1330,9 @@ function BedroomLabWorld({
         </group>
       </group>
 
-      {/* ═════════ STATION 1: LONG DESK + TRIPLE MONITORS + WHITE PC -> PROJECTS ═════════ */}
+      {/* ═════════ STATION 1: LONG DESK + TRIPLE MONITORS + CPU -> PROJECTS (clear of walls!) ═════════ */}
       <group
-        position={[-2.05, hovered === "projects" ? 0.04 : 0, -3.22]}
+        position={[-1.85, hovered === "projects" ? 0.04 : 0, -3.18]}
         onPointerOver={(e) => {
           e.stopPropagation();
           setHovered("projects");
@@ -859,48 +1411,105 @@ function BedroomLabWorld({
           </mesh>
         </group>
 
-        {/* Small White PC Tower with Glass Side Panel + visible GPU & 2 RGB fans */}
+        {/* Black RGB Gaming PC Tower / CPU (matches reference photo) */}
         <group position={[1.55, 1.12, -0.05]}>
-          <RoundedBox args={[0.32, 0.62, 0.56]} radius={0.02} castShadow>
-            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+          {/* Matte black mid-tower chassis */}
+          <RoundedBox args={[0.32, 0.64, 0.58]} radius={0.015} castShadow>
+            <meshStandardMaterial color="#181c24" roughness={0.55} metalness={0.25} />
           </RoundedBox>
-          {/* Glass side window facing left */}
-          <mesh position={[-0.165, 0, 0.02]} rotation={[0, -Math.PI / 2, 0]}>
-            <planeGeometry args={[0.48, 0.52]} />
-            <meshStandardMaterial color="#1e293b" transparent opacity={0.36} roughness={0.1} />
+          {/* Front panel with rainbow chevron slashes (facing +Z toward room) */}
+          <mesh position={[0, 0, 0.292]}>
+            <planeGeometry args={[0.31, 0.62]} />
+            <meshStandardMaterial
+              map={textures.pcFrontTex}
+              emissive="#ffffff"
+              emissiveMap={textures.pcFrontTex}
+              emissiveIntensity={1.15}
+              roughness={0.4}
+              toneMapped={false}
+            />
           </mesh>
-          {/* Visible GPU shroud inside case */}
-          <RoundedBox args={[0.18, 0.075, 0.36]} radius={0.01} position={[-0.06, -0.06, 0.01]}>
-            <meshStandardMaterial color="#2a2f3d" metalness={0.4} roughness={0.4} />
-          </RoundedBox>
-          <mesh position={[-0.155, -0.06, 0.01]}>
-            <boxGeometry args={[0.01, 0.018, 0.32]} />
-            <meshStandardMaterial color={palette.cyan} emissive={palette.cyan} emissiveIntensity={1.5} toneMapped={false} />
+          {/* Tempered glass side panel facing left (-X) */}
+          <mesh position={[-0.164, 0.02, 0.0]} rotation={[0, -Math.PI / 2, 0]}>
+            <planeGeometry args={[0.5, 0.52]} />
+            <meshStandardMaterial color="#111622" transparent opacity={0.34} roughness={0.08} />
           </mesh>
-          {/* 2 RGB spinning fans visible behind glass */}
-          <group position={[-0.152, 0.14, 0.11]} rotation={[0, -Math.PI / 2, 0]}>
-            <CircularFan radius={0.072} fanRef={(el) => { pcFanRefs.current[0] = el; }} />
+          {/* Rainbow RGB rear exhaust fan (spinning) */}
+          <group
+            position={[-0.156, 0.08, -0.15]}
+            rotation={[0, -Math.PI / 2, 0]}
+            ref={(el) => {
+              pcFanRefs.current[0] = el;
+            }}
+          >
+            <mesh>
+              <circleGeometry args={[0.095, 24]} />
+              <meshStandardMaterial
+                map={textures.rgbFanTex}
+                emissive="#ffffff"
+                emissiveMap={textures.rgbFanTex}
+                emissiveIntensity={1.4}
+                toneMapped={false}
+              />
+            </mesh>
           </group>
-          <group position={[-0.152, 0.14, -0.08]} rotation={[0, -Math.PI / 2, 0]}>
-            <CircularFan radius={0.072} fanRef={(el) => { pcFanRefs.current[1] = el; }} />
+          {/* Black CPU air-cooler fan inside */}
+          <group
+            position={[-0.154, 0.05, 0.06]}
+            rotation={[0, -Math.PI / 2, 0]}
+            ref={(el) => {
+              pcFanRefs.current[1] = el;
+            }}
+          >
+            <CircularFan radius={0.068} fanRef={() => {}} />
           </group>
-          {/* Cyan/purple inner glow strip */}
-          <mesh position={[-0.12, -0.19, 0]}>
-            <boxGeometry args={[0.03, 0.03, 0.42]} />
-            <meshStandardMaterial color={palette.lavender} emissive={palette.lavender} emissiveIntensity={1.45} toneMapped={false} />
+          {/* Lower PSU shroud bar */}
+          <mesh position={[-0.155, -0.22, 0]}>
+            <boxGeometry args={[0.016, 0.14, 0.54]} />
+            <meshStandardMaterial color="#12151c" roughness={0.65} />
           </mesh>
         </group>
 
-        {/* Mousepad, Keyboard, Mouse, Notebook, Water Bottle, Mic Arm, Desk Lamp */}
+        {/* Mousepad, White RGB Keyboard, White Sculpted RGB Gaming Mouse, Notebook, Water Bottle, Desk Lamp */}
         <RoundedBox args={[0.92, 0.01, 0.36]} radius={0.004} position={[-0.25, 0.818, 0.18]}>
           <meshStandardMaterial color="#334155" roughness={0.9} />
         </RoundedBox>
-        <RoundedBox args={[0.48, 0.026, 0.16]} radius={0.008} position={[-0.32, 0.835, 0.18]} castShadow>
-          <meshStandardMaterial color="#e2e8f0" />
-        </RoundedBox>
-        <RoundedBox args={[0.075, 0.024, 0.11]} radius={0.01} position={[0.06, 0.835, 0.18]}>
-          <meshStandardMaterial color="#f8fafc" />
-        </RoundedBox>
+        {/* White full-size RGB keyboard */}
+        <group position={[-0.32, 0.835, 0.18]}>
+          <RoundedBox args={[0.5, 0.026, 0.18]} radius={0.008} castShadow>
+            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+          </RoundedBox>
+          <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.48, 0.165]} />
+            <meshStandardMaterial
+              map={textures.keyboardTex}
+              emissive="#ffffff"
+              emissiveMap={textures.keyboardTex}
+              emissiveIntensity={0.85}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+        {/* White sculpted RGB gaming mouse */}
+        <group position={[0.07, 0.836, 0.18]}>
+          <RoundedBox args={[0.078, 0.028, 0.125]} radius={0.014} castShadow>
+            <meshStandardMaterial color="#f8fafc" roughness={0.32} />
+          </RoundedBox>
+          {/* Pink/cyan RGB side accent strips */}
+          <mesh position={[-0.04, 0.0, 0.0]}>
+            <boxGeometry args={[0.005, 0.01, 0.09]} />
+            <meshStandardMaterial color="#f472b6" emissive="#f472b6" emissiveIntensity={1.6} toneMapped={false} />
+          </mesh>
+          <mesh position={[0.04, 0.0, 0.0]}>
+            <boxGeometry args={[0.005, 0.01, 0.09]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={1.6} toneMapped={false} />
+          </mesh>
+          {/* Glowing RGB scroll wheel */}
+          <mesh position={[0, 0.015, -0.025]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.012, 10]} />
+            <meshStandardMaterial color="#c084fc" emissive="#c084fc" emissiveIntensity={1.5} toneMapped={false} />
+          </mesh>
+        </group>
         <RoundedBox args={[0.24, 0.02, 0.3]} radius={0.005} position={[-1.45, 0.822, 0.18]} rotation={[0, 0.2, 0]}>
           <meshStandardMaterial color="#f8fafc" />
         </RoundedBox>
@@ -908,15 +1517,6 @@ function BedroomLabWorld({
         <mesh position={[-1.78, 0.94, 0.12]} castShadow>
           <cylinderGeometry args={[0.048, 0.048, 0.26, 12]} />
           <meshStandardMaterial color="#7fe7ff" roughness={0.3} />
-        </mesh>
-        {/* Mic Arm */}
-        <mesh position={[-1.02, 1.04, 0.22]} rotation={[0.45, 0.2, -0.35]}>
-          <cylinderGeometry args={[0.014, 0.014, 0.56, 8]} />
-          <meshStandardMaterial color="#334155" />
-        </mesh>
-        <mesh position={[-0.78, 1.24, 0.28]}>
-          <capsuleGeometry args={[0.032, 0.08, 6, 10]} />
-          <meshStandardMaterial color="#1e293b" />
         </mesh>
         {/* Desk Lamp */}
         <mesh position={[1.05, 1.02, -0.25]} rotation={[0.15, 0, -0.2]}>
@@ -1101,10 +1701,10 @@ function BedroomLabWorld({
         </RoundedBox>
       </group>
 
-      {/* ═════════ STATION 3: CONTACT BEDSIDE CONSOLE (1.3x, clear of bed) -> CONTACT ═════════ */}
+      {/* ═════════ STATION 3: CONTACT CONSOLE (moved to empty corner near door) -> CONTACT ═════════ */}
       <group
-        position={[0.95, hovered === "contact" ? 0.04 : 0, 0.65]}
-        rotation={[0, -0.52, 0]}
+        position={[3.25, hovered === "contact" ? 0.04 : 0, 3.25]}
+        rotation={[0, -Math.PI * 0.75, 0]}
         scale={1.3}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -1116,7 +1716,7 @@ function BedroomLabWorld({
           onSelectStation("contact");
         }}
       >
-        <group position={[0, 1.82, 0]}>
+        <group position={[0, 1.65, 0]}>
           <FloatingStationLabel
             title="Contact"
             visible={activeStation !== "contact"}
@@ -1156,6 +1756,81 @@ function BedroomLabWorld({
           )}
         </group>
       </group>
+
+      {/* ═════════ STATION 4: PLAYABLE ARCADE CABINET (wall near door) -> NEURAL SNAKE ═════════ */}
+      <group
+        position={[1.05, hovered === "arcade" ? 0.03 : 0, 3.65]}
+        rotation={[0, Math.PI, 0]}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHovered("arcade");
+        }}
+        onPointerOut={() => setHovered(null)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectStation("arcade");
+        }}
+      >
+        <group position={[0, 2.38, 0]}>
+          <FloatingStationLabel
+            title="Play Game • Arcade"
+            visible={activeStation !== "arcade"}
+            hovered={hovered === "arcade"}
+          />
+        </group>
+
+        {/* Cabinet body */}
+        <RoundedBox args={[0.92, 1.98, 0.72]} radius={0.03} position={[0, 0.99, 0]} castShadow receiveShadow>
+          <meshStandardMaterial color="#1a2030" roughness={0.48} metalness={0.3} />
+        </RoundedBox>
+        {/* Side neon trim strips */}
+        <mesh position={[-0.465, 1.0, 0.22]}>
+          <boxGeometry args={[0.02, 1.82, 0.03]} />
+          <meshStandardMaterial color={palette.cyan} emissive={palette.cyan} emissiveIntensity={hovered === "arcade" ? 1.9 : 1.25} toneMapped={false} />
+        </mesh>
+        <mesh position={[0.465, 1.0, 0.22]}>
+          <boxGeometry args={[0.02, 1.82, 0.03]} />
+          <meshStandardMaterial color={palette.lavender} emissive={palette.lavender} emissiveIntensity={hovered === "arcade" ? 1.9 : 1.25} toneMapped={false} />
+        </mesh>
+        {/* Glowing marquee banner */}
+        <mesh position={[0, 1.82, 0.365]}>
+          <planeGeometry args={[0.8, 0.18]} />
+          <meshStandardMaterial color={palette.lavender} emissive={palette.lavender} emissiveIntensity={1.25} toneMapped={false} />
+        </mesh>
+        {/* CRT Game Preview Screen */}
+        <mesh position={[0, 1.32, 0.366]}>
+          <planeGeometry args={[0.74, 0.62]} />
+          <meshStandardMaterial
+            map={textures.arcadeTex}
+            emissive="#ffffff"
+            emissiveMap={textures.arcadeTex}
+            emissiveIntensity={hovered === "arcade" ? 1.35 : 0.95}
+            toneMapped={false}
+          />
+        </mesh>
+        {/* Control deck shelf + joystick + arcade buttons */}
+        <RoundedBox args={[0.88, 0.08, 0.34]} radius={0.015} position={[0, 0.94, 0.44]} castShadow>
+          <meshStandardMaterial color="#252c3f" roughness={0.45} />
+        </RoundedBox>
+        {/* Joystick */}
+        <mesh position={[-0.22, 1.02, 0.46]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.1, 8]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.7} />
+        </mesh>
+        <mesh position={[-0.22, 1.08, 0.46]}>
+          <sphereGeometry args={[0.032, 10, 10]} />
+          <meshStandardMaterial color="#ec4899" emissive="#ec4899" emissiveIntensity={1.4} toneMapped={false} />
+        </mesh>
+        {/* Buttons */}
+        <mesh position={[0.12, 0.99, 0.46]}>
+          <cylinderGeometry args={[0.028, 0.028, 0.02, 10]} />
+          <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={1.2} toneMapped={false} />
+        </mesh>
+        <mesh position={[0.24, 0.99, 0.46]}>
+          <cylinderGeometry args={[0.028, 0.028, 0.02, 10]} />
+          <meshStandardMaterial color="#4ade80" emissive="#4ade80" emissiveIntensity={1.2} toneMapped={false} />
+        </mesh>
+      </group>
     </>
   );
 }
@@ -1164,6 +1839,7 @@ export default function AILabScene({
   theme,
   activeStation,
   onSelectStation,
+  onToggleTheme,
   isActive,
 }: AILabSceneProps) {
   const [restoreKey, setRestoreKey] = useState(0);
@@ -1174,7 +1850,7 @@ export default function AILabScene({
       frameloop={isActive ? "always" : "never"}
       shadows
       dpr={[1, 1.5]}
-      camera={{ position: [-7.7, 5.9, 7.7], fov: 30, near: 0.5, far: 60 }}
+      camera={{ position: [-2.4, 2.09, 2.4], fov: 55, near: 0.25, far: 40 }}
       gl={{
         alpha: false,
         antialias: false,
@@ -1202,6 +1878,7 @@ export default function AILabScene({
         theme={theme}
         activeStation={activeStation}
         onSelectStation={onSelectStation}
+        onToggleTheme={onToggleTheme}
       />
       {ENABLE_POSTPROCESSING && (
         <Suspense fallback={null}>

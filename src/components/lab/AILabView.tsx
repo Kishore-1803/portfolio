@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { FiSun, FiMoon, FiGithub, FiExternalLink, FiX, FiFileText, FiLayers } from "react-icons/fi";
 import { featuredProjects, experience, allProjects } from "../../data/portfolioData";
 import type { LabStation } from "./AILabScene";
+import MiniGame from "./MiniGame";
 import styles from "../../app/styles/Home.module.css";
 
 const AILabScene = dynamic(() => import("./AILabScene"), {
@@ -53,6 +54,7 @@ export default function AILabView({
           theme={theme}
           activeStation={activeStation}
           onSelectStation={setActiveStation}
+          onToggleTheme={onToggleTheme}
           isActive={isTabVisible}
         />
       </div>
@@ -138,10 +140,21 @@ export default function AILabView({
           <span className={styles.labDockIndex}>03</span>
           <span>Terminal • Contact</span>
         </button>
+
+        <button
+          type="button"
+          className={`${styles.labDockBtn} ${activeStation === "arcade" ? styles.labDockBtnActive : ""}`}
+          onClick={() =>
+            setActiveStation((prev) => (prev === "arcade" ? null : "arcade"))
+          }
+        >
+          <span className={styles.labDockIndex}>04</span>
+          <span>Arcade • Play</span>
+        </button>
       </nav>
 
       <div className={styles.labHint}>
-        Drag to orbit • Scroll to zoom • Click a 3D station or dock pill
+        WASD / Arrows to walk • Drag to look • Scroll to step • Click a station
       </div>
 
       {/* Station Drawer */}
@@ -159,6 +172,8 @@ export default function AILabView({
                   ? "STATION 01 // AI WORKSTATION"
                   : activeStation === "experience"
                   ? "STATION 02 // GPU CLUSTER"
+                  : activeStation === "arcade"
+                  ? "STATION 04 // AI ARCADE"
                   : "STATION 03 // COMMS TERMINAL"}
               </span>
               <h2 className={styles.labDrawerTitle}>
@@ -166,6 +181,8 @@ export default function AILabView({
                   ? "Featured AI & Systems Projects"
                   : activeStation === "experience"
                   ? "Engineering Experience"
+                  : activeStation === "arcade"
+                  ? "Neural Snake Mini-Game"
                   : "Contact & Credentials"}
               </h2>
             </div>
@@ -187,15 +204,17 @@ export default function AILabView({
                 <div className={styles.labProjectList}>
                   {featuredProjects.map((proj) => (
                     <article key={proj.id} className={styles.labProjectCard}>
-                      <div className={styles.labProjectImgWrap}>
-                        <Image
-                          src={proj.image}
-                          alt={proj.imageAlt}
-                          fill
-                          sizes="360px"
-                          className={styles.labProjectImg}
-                        />
-                      </div>
+                      {proj.image && (
+                        <div className={styles.labProjectImgWrap}>
+                          <Image
+                            src={proj.image}
+                            alt={proj.imageAlt}
+                            fill
+                            sizes="360px"
+                            className={styles.labProjectImg}
+                          />
+                        </div>
+                      )}
                       <div className={styles.labProjectInfo}>
                         <span className={styles.labProjectCat}>{proj.category}</span>
                         <h3>{proj.title}</h3>
@@ -242,6 +261,8 @@ export default function AILabView({
                 ))}
               </div>
             )}
+
+            {activeStation === "arcade" && <MiniGame />}
 
             {activeStation === "contact" && (
               <div className={styles.labContactWrap}>
