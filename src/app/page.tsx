@@ -161,6 +161,7 @@ export default function Home() {
     setLabSupported(supported);
     if (supported) {
       setViewMode("lab");
+      setTheme("light");
     }
   }, []);
 
@@ -576,6 +577,7 @@ export default function Home() {
 
   const switchToClassic = useCallback((targetSection?: string) => {
     setViewMode("classic");
+    setTheme("dark");
     if (targetSection) {
       requestAnimationFrame(() => {
         setTimeout(() => {
@@ -1176,7 +1178,10 @@ export default function Home() {
         <button
           type="button"
           className={styles.enterLabFab}
-          onClick={() => setViewMode("lab")}
+          onClick={() => {
+            setViewMode("lab");
+            setTheme("light");
+          }}
           aria-label="Enter 3D AI Lab"
         >
           3D AI Lab ↗

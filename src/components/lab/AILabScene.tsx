@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, RoundedBox } from "@react-three/drei";
+import { Html, RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import {
   createAboutWhiteboardTexture,
@@ -67,6 +67,44 @@ function clampInsideRoom(v: THREE.Vector3) {
   v.y = THREE.MathUtils.clamp(v.y, ROOM_CAM_BOUNDS.minY, ROOM_CAM_BOUNDS.maxY);
   v.z = THREE.MathUtils.clamp(v.z, ROOM_CAM_BOUNDS.minZ, ROOM_CAM_BOUNDS.maxZ);
 }
+
+function BlenderModel({
+  url,
+  castShadow = true,
+  receiveShadow = true,
+}: {
+  url: string;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+}) {
+  const { scene } = useGLTF(url);
+  useEffect(() => {
+    scene.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = castShadow;
+        child.receiveShadow = receiveShadow;
+      }
+    });
+  }, [scene, castShadow, receiveShadow]);
+  return <primitive object={scene} />;
+}
+
+useGLTF.preload("/models/chair.glb");
+useGLTF.preload("/models/plant.glb");
+useGLTF.preload("/models/arcade.glb");
+useGLTF.preload("/models/bed.glb");
+useGLTF.preload("/models/desk_setup.glb");
+useGLTF.preload("/models/gpu_stack.glb");
+useGLTF.preload("/models/contact_console.glb");
+useGLTF.preload("/models/ceiling_fan_blades.glb");
+useGLTF.preload("/models/pc_tower.glb");
+useGLTF.preload("/models/peripherals.glb");
+useGLTF.preload("/models/door.glb");
+useGLTF.preload("/models/ac_housing.glb");
+useGLTF.preload("/models/room_fill.glb");
+useGLTF.preload("/models/window_frame.glb");
+useGLTF.preload("/models/door_wall_decor.glb");
+useGLTF.preload("/models/ceiling_design.glb");
 
 function FloatingStationLabel({
   title,
@@ -239,6 +277,9 @@ function BedroomLabWorld({
   const acAirRefs = useRef<(THREE.Mesh | null)[]>([]);
   const [acDisplayTex, setAcDisplayTex] = useState<THREE.CanvasTexture | null>(null);
   const [remoteDisplayTex, setRemoteDisplayTex] = useState<THREE.CanvasTexture | null>(null);
+  const [clockTex, setClockTex] = useState<THREE.CanvasTexture | null>(null);
+  const [paintMountainTex, setPaintMountainTex] = useState<THREE.CanvasTexture | null>(null);
+  const [paintCosmosTex, setPaintCosmosTex] = useState<THREE.CanvasTexture | null>(null);
 
   const acCanvasRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null>(null);
   const remCanvasRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture } | null>(null);
@@ -262,9 +303,263 @@ function BedroomLabWorld({
     remCanvasRef.current = { canvas: remCanvas, ctx: remCtx, tex: rt };
     setRemoteDisplayTex(rt);
 
+    // ─── Live Real-Time Wall Clock CanvasTexture ───
+    const clkCanvas = document.createElement("canvas");
+    clkCanvas.width = 512;
+    clkCanvas.height = 512;
+    const clkCtx = clkCanvas.getContext("2d")!;
+    const drawClock = () => {
+      const now = new Date();
+      const cx = 256;
+      const cy = 256;
+      clkCtx.clearRect(0, 0, 512, 512);
+      // Warm matte off-white dial
+      const grad = clkCtx.createRadialGradient(cx, cy - 40, 20, cx, cy, 250);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(1, "#e6e9f0");
+      clkCtx.fillStyle = grad;
+      clkCtx.beginPath();
+      clkCtx.arc(cx, cy, 248, 0, Math.PI * 2);
+      clkCtx.fill();
+
+      // Subtle inner ring
+      clkCtx.strokeStyle = "#cbd5e1";
+      clkCtx.lineWidth = 4;
+      clkCtx.beginPath();
+      clkCtx.arc(cx, cy, 224, 0, Math.PI * 2);
+      clkCtx.stroke();
+
+      // 60 minute ticks + 12 hour ticks
+      for (let i = 0; i < 60; i++) {
+        const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+        const isHour = i % 5 === 0;
+        const rIn = isHour ? 196 : 210;
+        const rOut = 224;
+        clkCtx.strokeStyle = isHour ? "#1e293b" : "#94a3b8";
+        clkCtx.lineWidth = isHour ? 7 : 3;
+        clkCtx.beginPath();
+        clkCtx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+        clkCtx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+        clkCtx.stroke();
+      }
+
+      // Crisp 12 / 3 / 6 / 9 numerals
+      clkCtx.fillStyle = "#1e293b";
+      clkCtx.font = "bold 40px sans-serif";
+      clkCtx.textAlign = "center";
+      clkCtx.textBaseline = "middle";
+      clkCtx.fillText("12", cx, cy - 156);
+      clkCtx.fillText("3", cx + 158, cy);
+      clkCtx.fillText("6", cx, cy + 158);
+      clkCtx.fillText("9", cx - 158, cy);
+
+      const sec = now.getSeconds();
+      const min = now.getMinutes() + sec / 60;
+      const hr = (now.getHours() % 12) + min / 60;
+
+      // Hour hand
+      const hrA = (hr / 12) * Math.PI * 2 - Math.PI / 2;
+      clkCtx.strokeStyle = "#0f172a";
+      clkCtx.lineWidth = 14;
+      clkCtx.lineCap = "round";
+      clkCtx.beginPath();
+      clkCtx.moveTo(cx - Math.cos(hrA) * 26, cy - Math.sin(hrA) * 26);
+      clkCtx.lineTo(cx + Math.cos(hrA) * 112, cy + Math.sin(hrA) * 112);
+      clkCtx.stroke();
+
+      // Minute hand
+      const minA = (min / 60) * Math.PI * 2 - Math.PI / 2;
+      clkCtx.strokeStyle = "#1e293b";
+      clkCtx.lineWidth = 10;
+      clkCtx.beginPath();
+      clkCtx.moveTo(cx - Math.cos(minA) * 32, cy - Math.sin(minA) * 32);
+      clkCtx.lineTo(cx + Math.cos(minA) * 168, cy + Math.sin(minA) * 168);
+      clkCtx.stroke();
+
+      // Second hand (sleek cyan-teal accent)
+      const secA = (sec / 60) * Math.PI * 2 - Math.PI / 2;
+      clkCtx.strokeStyle = "#0284c7";
+      clkCtx.lineWidth = 5;
+      clkCtx.beginPath();
+      clkCtx.moveTo(cx - Math.cos(secA) * 38, cy - Math.sin(secA) * 38);
+      clkCtx.lineTo(cx + Math.cos(secA) * 188, cy + Math.sin(secA) * 188);
+      clkCtx.stroke();
+
+      // Center brass pin
+      clkCtx.fillStyle = "#d4af37";
+      clkCtx.beginPath();
+      clkCtx.arc(cx, cy, 13, 0, Math.PI * 2);
+      clkCtx.fill();
+      clkCtx.fillStyle = "#0f172a";
+      clkCtx.beginPath();
+      clkCtx.arc(cx, cy, 5, 0, Math.PI * 2);
+      clkCtx.fill();
+    };
+    drawClock();
+    const ct = new THREE.CanvasTexture(clkCanvas);
+    ct.colorSpace = THREE.SRGBColorSpace;
+    setClockTex(ct);
+    const clkTimer = setInterval(() => {
+      drawClock();
+      ct.needsUpdate = true;
+    }, 1000);
+
+    // ─── Painting 1: Twilight Alpine Horizon (left wall gallery frame 0) ───
+    const mCanvas = document.createElement("canvas");
+    mCanvas.width = 460;
+    mCanvas.height = 700;
+    const mc = mCanvas.getContext("2d")!;
+    // Dusk sky gradient
+    const skyG = mc.createLinearGradient(0, 0, 0, 440);
+    skyG.addColorStop(0, "#171f3b");
+    skyG.addColorStop(0.45, "#3b3a6e");
+    skyG.addColorStop(0.78, "#c87d8a");
+    skyG.addColorStop(1, "#f6c28b");
+    mc.fillStyle = skyG;
+    mc.fillRect(0, 0, 460, 440);
+    // Stars
+    for (let s = 0; s < 38; s++) {
+      const sx = ((s * 97) % 440) + 10;
+      const sy = ((s * 53) % 210) + 12;
+      mc.fillStyle = `rgba(255,255,255,${0.35 + (s % 5) * 0.14})`;
+      mc.beginPath();
+      mc.arc(sx, sy, (s % 3) * 0.7 + 0.8, 0, Math.PI * 2);
+      mc.fill();
+    }
+    // Glowing crescent moon
+    mc.fillStyle = "#fff4d6";
+    mc.beginPath();
+    mc.arc(330, 128, 38, 0, Math.PI * 2);
+    mc.fill();
+    mc.fillStyle = "#22294d";
+    mc.beginPath();
+    mc.arc(344, 118, 34, 0, Math.PI * 2);
+    mc.fill();
+    // Distant misty mountain ridge
+    mc.fillStyle = "#524678";
+    mc.beginPath();
+    mc.moveTo(0, 440);
+    mc.lineTo(0, 320);
+    mc.lineTo(95, 255);
+    mc.lineTo(195, 315);
+    mc.lineTo(310, 228);
+    mc.lineTo(410, 298);
+    mc.lineTo(460, 275);
+    mc.lineTo(460, 440);
+    mc.closePath();
+    mc.fill();
+    // Mid ridge
+    mc.fillStyle = "#2f2c52";
+    mc.beginPath();
+    mc.moveTo(0, 440);
+    mc.lineTo(0, 365);
+    mc.lineTo(130, 290);
+    mc.lineTo(255, 360);
+    mc.lineTo(365, 305);
+    mc.lineTo(460, 355);
+    mc.lineTo(460, 440);
+    mc.closePath();
+    mc.fill();
+    // Foreground dark ridge
+    mc.fillStyle = "#181a30";
+    mc.beginPath();
+    mc.moveTo(0, 445);
+    mc.lineTo(0, 395);
+    mc.lineTo(85, 358);
+    mc.lineTo(175, 408);
+    mc.lineTo(320, 382);
+    mc.lineTo(460, 350);
+    mc.lineTo(460, 445);
+    mc.closePath();
+    mc.fill();
+    // Tranquil lake reflection
+    const lakeG = mc.createLinearGradient(0, 440, 0, 700);
+    lakeG.addColorStop(0, "#e2a288");
+    lakeG.addColorStop(0.28, "#474170");
+    lakeG.addColorStop(1, "#12172a");
+    mc.fillStyle = lakeG;
+    mc.fillRect(0, 440, 460, 260);
+    // Shimmering water lines
+    for (let w = 0; w < 22; w++) {
+      mc.fillStyle = `rgba(255,224,186,${0.18 - w * 0.006})`;
+      mc.fillRect(190 + ((w * 29) % 140) - 70, 452 + w * 10, 65 - (w % 4) * 12, 2.5);
+    }
+    const mt = new THREE.CanvasTexture(mCanvas);
+    mt.colorSpace = THREE.SRGBColorSpace;
+    setPaintMountainTex(mt);
+
+    // ─── Painting 2: Neural Cosmos (left wall gallery frame 1) ───
+    const cCanvas = document.createElement("canvas");
+    cCanvas.width = 460;
+    cCanvas.height = 700;
+    const cc = cCanvas.getContext("2d")!;
+    const bgG = cc.createLinearGradient(0, 0, 460, 700);
+    bgG.addColorStop(0, "#0b1426");
+    bgG.addColorStop(0.5, "#152b47");
+    bgG.addColorStop(1, "#2a1e47");
+    cc.fillStyle = bgG;
+    cc.fillRect(0, 0, 460, 700);
+    // Soft glowing nebula washes
+    const neb1 = cc.createRadialGradient(160, 250, 20, 160, 250, 220);
+    neb1.addColorStop(0, "rgba(56,189,248,0.38)");
+    neb1.addColorStop(1, "rgba(56,189,248,0)");
+    cc.fillStyle = neb1;
+    cc.fillRect(0, 0, 460, 700);
+    const neb2 = cc.createRadialGradient(310, 460, 20, 310, 460, 210);
+    neb2.addColorStop(0, "rgba(192,132,252,0.36)");
+    neb2.addColorStop(1, "rgba(192,132,252,0)");
+    cc.fillStyle = neb2;
+    cc.fillRect(0, 0, 460, 700);
+    // Fine gold orbital arcs
+    cc.strokeStyle = "rgba(253,224,142,0.42)";
+    cc.lineWidth = 2;
+    cc.beginPath();
+    cc.ellipse(230, 350, 155, 240, -0.35, 0, Math.PI * 2);
+    cc.stroke();
+    cc.strokeStyle = "rgba(125,211,252,0.35)";
+    cc.beginPath();
+    cc.ellipse(230, 350, 185, 115, 0.42, 0, Math.PI * 2);
+    cc.stroke();
+    // Constellation nodes & glowing connections
+    const nodes: [number, number][] = [
+      [110, 160], [210, 120], [320, 190], [160, 280],
+      [270, 260], [350, 340], [120, 410], [230, 360],
+      [300, 480], [180, 540], [340, 590], [100, 610],
+    ];
+    cc.strokeStyle = "rgba(186,230,253,0.48)";
+    cc.lineWidth = 1.8;
+    const edges: [number, number][] = [
+      [0,1],[1,2],[0,3],[1,4],[2,5],[3,4],[3,7],[4,7],[5,7],
+      [6,7],[7,8],[6,9],[8,9],[8,10],[9,11],[5,8],[2,4]
+    ];
+    for (const [a, b] of edges) {
+      cc.beginPath();
+      cc.moveTo(nodes[a][0], nodes[a][1]);
+      cc.lineTo(nodes[b][0], nodes[b][1]);
+      cc.stroke();
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const [nx, ny] = nodes[i];
+      cc.fillStyle = i % 3 === 0 ? "#fde68a" : "#7fe7ff";
+      cc.beginPath();
+      cc.arc(nx, ny, i === 7 ? 11 : 6.5, 0, Math.PI * 2);
+      cc.fill();
+      cc.fillStyle = "#ffffff";
+      cc.beginPath();
+      cc.arc(nx, ny, i === 7 ? 5 : 2.8, 0, Math.PI * 2);
+      cc.fill();
+    }
+    const cst = new THREE.CanvasTexture(cCanvas);
+    cst.colorSpace = THREE.SRGBColorSpace;
+    setPaintCosmosTex(cst);
+
     return () => {
+      clearInterval(clkTimer);
       at.dispose();
       rt.dispose();
+      ct.dispose();
+      mt.dispose();
+      cst.dispose();
       acCanvasRef.current = null;
       remCanvasRef.current = null;
     };
@@ -331,17 +626,17 @@ function BedroomLabWorld({
 
   const palette = isLight
     ? {
-        bg: "#e6e4f0",
-        wall: "#dcd9ea",
+        bg: "#dfddd8",
+        wall: "#eceae6",
         trim: "#ffffff",
         deskWood: "#c69f78",
         lavender: "#b9a6ff",
         cyan: "#7fe7ff",
       }
     : {
-        bg: "#262c42",
-        wall: "#4a5170",
-        trim: "#5a6282",
+        bg: "#181d2b",
+        wall: "#313950",
+        trim: "#404a66",
         deskWood: "#a6825e",
         lavender: "#b9a6ff",
         cyan: "#7fe7ff",
@@ -711,8 +1006,8 @@ function BedroomLabWorld({
       <color attach="background" args={[palette.bg]} />
 
       {/* Bright hemisphere + soft window directional + fill */}
-      <hemisphereLight args={["#ffffff", "#d9d6ff", isLight ? 1.6 : 1.15]} />
-      <ambientLight intensity={isLight ? 0.38 : 0.42} color="#f5f3ff" />
+      <hemisphereLight args={[isLight ? "#fffdf9" : "#d8e4ff", isLight ? "#e8e3da" : "#3a3556", isLight ? 1.55 : 1.15]} />
+      <ambientLight intensity={isLight ? 0.36 : 0.42} color={isLight ? "#fffcf7" : "#eef2ff"} />
       <directionalLight
         position={[-0.8, 5.6, -4.6]}
         intensity={isLight ? 1.15 : 0.65}
@@ -841,37 +1136,11 @@ function BedroomLabWorld({
             <planeGeometry args={[9.5, 0.18]} />
             <meshStandardMaterial color={palette.trim} roughness={0.5} />
           </mesh>
-          {/* Room Door (centered-left) */}
+          {/* Room Door (Blender GLB — 3D molded frame, beveled raised panels, hinges, chrome lever handle & deadbolt) */}
           <group position={[-1.4, 1.18, -0.05]} rotation={[0, Math.PI, 0]}>
-            {/* Outer door frame */}
-            <mesh position={[0, 0, -0.02]}>
-              <planeGeometry args={[1.42, 2.42]} />
-              <meshStandardMaterial color={palette.trim} roughness={0.5} />
-            </mesh>
-            {/* Door slab (warm wood tone) */}
-            <mesh key="room-door-slab" position={[0, -0.03, 0]}>
-              <planeGeometry args={[1.24, 2.28]} />
-              <meshStandardMaterial
-                key="door-slab-mat"
-                map={null}
-                color={isLight ? "#c69f78" : "#6b5442"}
-                roughness={0.62}
-              />
-            </mesh>
-            {/* Upper & lower inset panel frames */}
-            <mesh position={[0, 0.52, 0.01]}>
-              <planeGeometry args={[0.82, 0.72]} />
-              <meshStandardMaterial color={isLight ? "#b88f67" : "#5c4737"} roughness={0.7} />
-            </mesh>
-            <mesh position={[0, -0.52, 0.01]}>
-              <planeGeometry args={[0.82, 0.72]} />
-              <meshStandardMaterial color={isLight ? "#b88f67" : "#5c4737"} roughness={0.7} />
-            </mesh>
-            {/* Metallic Door Handle */}
-            <mesh position={[0.46, -0.08, 0.045]}>
-              <sphereGeometry args={[0.045, 12, 12]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.22} />
-            </mesh>
+            <Suspense fallback={null}>
+              <BlenderModel url="/models/door.glb" />
+            </Suspense>
             {/* Interactive 3D Light Switch (toggles Dark/Light mode!) */}
             <group
               position={[0.94, 0.08, 0.015]}
@@ -924,18 +1193,16 @@ function BedroomLabWorld({
           </group>
         </group>
 
-        {/* Ceiling / Roof (y = 4.1, downward-facing FrontSide) */}
+        {/* Ceiling / Roof (y = 4.1, downward-facing FrontSide) + Blender GLB Architectural Tray Ceiling */}
         <group position={[-0.1, 4.1, 0.15]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <planeGeometry args={[9.6, 8.6]} />
             <meshStandardMaterial color={isLight ? "#f6f5fa" : "#2e354a"} roughness={0.9} />
           </mesh>
-          {/* Ceiling AC vent grille (matching reference photo) */}
-          <mesh position={[-0.75, -0.01, -0.55]} rotation={[Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.72, 0.52]} />
-            <meshStandardMaterial color="#cbd5e1" roughness={0.5} />
-          </mesh>
         </group>
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/ceiling_design.glb" castShadow={false} />
+        </Suspense>
 
         {/* Ceiling Edges */}
         <mesh position={[-0.1, 4.08, -3.86]}>
@@ -957,43 +1224,46 @@ function BedroomLabWorld({
           <meshStandardMaterial color={palette.trim} roughness={0.5} />
         </mesh>
 
-        {/* Corner Indoor Potted Plant (between Door & About Me whiteboard) */}
+        {/* Corner Indoor Potted Plant (Blender GLB — between Door & About Me whiteboard) */}
         <group position={[-3.95, 0, 3.65]}>
-          {/* Ceramic planter pot */}
-          <mesh position={[0, 0.28, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.28, 0.21, 0.56, 16]} />
-            <meshStandardMaterial color="#e8e3da" roughness={0.62} />
-          </mesh>
-          {/* Rim */}
-          <mesh position={[0, 0.56, 0]}>
-            <cylinderGeometry args={[0.3, 0.28, 0.05, 16]} />
-            <meshStandardMaterial color="#dcd5c9" roughness={0.6} />
-          </mesh>
-          {/* Soil disc */}
-          <mesh position={[0, 0.54, 0]}>
-            <cylinderGeometry args={[0.25, 0.25, 0.04, 14]} />
-            <meshStandardMaterial color="#4a3728" roughness={0.95} />
-          </mesh>
-          {/* Stems + lush leafy clusters */}
-          {[
-            { x: 0, z: 0, h: 0.72, rx: 0, rz: 0, s: 0.24, c: "#15803d" },
-            { x: 0.16, z: 0.1, h: 0.52, rx: 0.22, rz: -0.25, s: 0.2, c: "#16a34a" },
-            { x: -0.15, z: 0.12, h: 0.48, rx: 0.2, rz: 0.24, s: 0.19, c: "#22c55e" },
-            { x: 0.12, z: -0.14, h: 0.56, rx: -0.22, rz: -0.18, s: 0.2, c: "#15803d" },
-            { x: -0.13, z: -0.11, h: 0.45, rx: -0.18, rz: 0.2, s: 0.18, c: "#16a34a" },
-          ].map((leaf, idx) => (
-            <group key={idx} position={[leaf.x * 0.4, 0.56, leaf.z * 0.4]} rotation={[leaf.rx, 0, leaf.rz]}>
-              <mesh position={[0, leaf.h / 2, 0]} castShadow>
-                <cylinderGeometry args={[0.015, 0.022, leaf.h, 8]} />
-                <meshStandardMaterial color="#166534" roughness={0.8} />
-              </mesh>
-              <mesh position={[0, leaf.h, 0]} castShadow>
-                <dodecahedronGeometry args={[leaf.s]} />
-                <meshStandardMaterial color={leaf.c} roughness={0.72} />
-              </mesh>
-            </group>
-          ))}
+          <Suspense fallback={null}>
+            <BlenderModel url="/models/plant.glb" />
+          </Suspense>
         </group>
+
+        {/* Blender GLB Room Fill (Bookshelf + Books + Robot + Vase, Floor Lamp, Round Pouf, Trash Bin, Gallery Art Posters) */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/room_fill.glb" />
+        </Suspense>
+        {/* Blender GLB Door Wall Decor (acoustic walnut slat panel behind Arcade, floating shelf + cube lamp + books + plant, clock rim, coat hook rack, cyan LED wall bar & crown molding) */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/door_wall_decor.glb" castShadow={false} />
+        </Suspense>
+        {/* Live Real-Time Wall Clock Dial (updates every second with system local time!) */}
+        {clockTex && (
+          <mesh position={[-3.12, 2.62, 4.212]} rotation={[0, Math.PI, 0]}>
+            <circleGeometry args={[0.285, 36]} />
+            <meshStandardMaterial map={clockTex} roughness={0.35} />
+          </mesh>
+        )}
+        {/* Two Real Illustrated Canvas Paintings inside the left-wall oak frames */}
+        {paintMountainTex && (
+          <mesh position={[-4.585, 2.22, 2.78]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[0.46, 0.70]} />
+            <meshStandardMaterial map={paintMountainTex} roughness={0.55} />
+          </mesh>
+        )}
+        {paintCosmosTex && (
+          <mesh position={[-4.585, 2.22, 3.48]} rotation={[0, Math.PI / 2, 0]}>
+            <planeGeometry args={[0.46, 0.70]} />
+            <meshStandardMaterial map={paintCosmosTex} roughness={0.55} />
+          </mesh>
+        )}
+        {/* Soft wash light on the door wall so the slats, clock, and door read richly in dark mode */}
+        <pointLight position={[0.4, 3.1, 3.2]} intensity={isLight ? 0.3 : 0.95} distance={7.0} color="#c7d8ff" />
+
+        {/* Warm glow from the floor lamp (matches new x=3.92, z=1.98 spot clear of LED strip) */}
+        <pointLight position={[3.92, 1.66, 1.98]} intensity={isLight ? 0.45 : 1.1} distance={4.4} color="#fde68a" />
 
         {/* Corner AO */}
         <mesh position={[3.58, 2.0, -3.89]}>
@@ -1022,23 +1292,10 @@ function BedroomLabWorld({
             depthWrite={false}
           />
         </mesh>
-        {/* Deep window frame + sill */}
-        <mesh position={[0, 0.98, 0.04]}>
-          <boxGeometry args={[3.14, 0.09, 0.14]} />
-          <meshStandardMaterial color={palette.trim} roughness={0.45} />
-        </mesh>
-        <mesh position={[0, -0.98, 0.07]}>
-          <boxGeometry args={[3.22, 0.1, 0.22]} />
-          <meshStandardMaterial color={palette.trim} roughness={0.45} />
-        </mesh>
-        <mesh position={[-1.52, 0, 0.04]}>
-          <boxGeometry args={[0.09, 2.04, 0.14]} />
-          <meshStandardMaterial color={palette.trim} roughness={0.45} />
-        </mesh>
-        <mesh position={[1.52, 0, 0.04]}>
-          <boxGeometry args={[0.09, 2.04, 0.14]} />
-          <meshStandardMaterial color={palette.trim} roughness={0.45} />
-        </mesh>
+        {/* Blender GLB Window Casing + Sill + Mullions + Curtain Rod & Soft Pleated Side Curtains */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/window_frame.glb" castShadow={false} />
+        </Suspense>
         <instancedMesh ref={blindsRef} args={[undefined, undefined, slatCount]}>
           <boxGeometry args={[2.92, 0.018, 0.075]} />
           <meshStandardMaterial color="#f8f9fc" roughness={0.38} />
@@ -1131,10 +1388,10 @@ function BedroomLabWorld({
             setAcOn((prev) => !prev);
           }}
         >
-          {/* Main white rounded housing */}
-          <RoundedBox args={[0.36, 0.44, 1.65]} radius={0.055} castShadow>
-            <meshStandardMaterial color="#f4f6fa" roughness={0.28} />
-          </RoundedBox>
+          {/* Sculpted Blender GLB Split AC housing */}
+          <Suspense fallback={null}>
+            <BlenderModel url="/models/ac_housing.glb" />
+          </Suspense>
           {/* Full clean white front panel with centered hidden-LED temp digits */}
           {acDisplayTex && (
             <mesh key="ac-front-panel" position={[-0.182, 0.03, 0]} rotation={[0, -Math.PI / 2, 0]}>
@@ -1300,23 +1557,9 @@ function BedroomLabWorld({
             <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.28} />
           </mesh>
           <group ref={ceilingFanRef}>
-            <mesh>
-              <cylinderGeometry args={[0.24, 0.24, 0.14, 18]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.78} roughness={0.25} />
-            </mesh>
-            {[0, 1, 2, 3, 4].map((idx) => {
-              const ang = (idx / 5) * Math.PI * 2;
-              return (
-                <mesh
-                  key={idx}
-                  position={[Math.cos(ang) * 0.72, 0.01, Math.sin(ang) * 0.72]}
-                  rotation={[0, -ang, 0]}
-                >
-                  <boxGeometry args={[1.05, 0.038, 0.2]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.72} roughness={0.28} />
-                </mesh>
-              );
-            })}
+            <Suspense fallback={null}>
+              <BlenderModel url="/models/ceiling_fan_blades.glb" castShadow={false} />
+            </Suspense>
           </group>
           {[0, 1, 2].map((idx) => {
             const ang = (idx / 3) * Math.PI * 2;
@@ -1351,36 +1594,10 @@ function BedroomLabWorld({
           />
         </group>
 
-        {/* Long light-wood desk top */}
-        <RoundedBox args={[4.15, 0.065, 0.92]} radius={0.025} position={[0, 0.78, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color={palette.deskWood} roughness={0.55} />
-        </RoundedBox>
-        {/* White metal legs */}
-        {[-1.92, -0.7].map((lx, idx) => (
-          <group key={idx} position={[lx, 0.39, 0]}>
-            <mesh position={[0, 0, -0.36]} castShadow>
-              <boxGeometry args={[0.055, 0.76, 0.055]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-            </mesh>
-            <mesh position={[0, 0, 0.36]} castShadow>
-              <boxGeometry args={[0.055, 0.76, 0.055]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-            </mesh>
-          </group>
-        ))}
-
-        {/* White 3-drawer unit under right side of desk */}
-        <group position={[1.55, 0.37, 0.02]}>
-          <RoundedBox args={[0.58, 0.72, 0.72]} radius={0.02} castShadow receiveShadow>
-            <meshStandardMaterial color="#f8fafc" roughness={0.45} />
-          </RoundedBox>
-          {[-0.2, 0, 0.2].map((dy, idx) => (
-            <mesh key={idx} position={[0, dy, 0.37]}>
-              <boxGeometry args={[0.48, 0.02, 0.02]} />
-              <meshStandardMaterial color="#94a3b8" metalness={0.5} />
-            </mesh>
-          ))}
-        </group>
+        {/* Blender GLB Desk + steel legs + 3-drawer cabinet + triple monitor arms + boom mic + architect lamp + headphones + bottle + notebook */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/desk_setup.glb" />
+        </Suspense>
 
         {/* Triple Monitors (center ultrawide + 2 side monitors) */}
         <group position={[-0.25, 1.18, -0.26]}>
@@ -1411,12 +1628,11 @@ function BedroomLabWorld({
           </mesh>
         </group>
 
-        {/* Black RGB Gaming PC Tower / CPU (matches reference photo) */}
+        {/* Black RGB Gaming PC Tower / CPU (Blender GLB chassis + internal GPU/RAM/cooler + live rainbow front & spinning fans) */}
         <group position={[1.55, 1.12, -0.05]}>
-          {/* Matte black mid-tower chassis */}
-          <RoundedBox args={[0.32, 0.64, 0.58]} radius={0.015} castShadow>
-            <meshStandardMaterial color="#181c24" roughness={0.55} metalness={0.25} />
-          </RoundedBox>
+          <Suspense fallback={null}>
+            <BlenderModel url="/models/pc_tower.glb" />
+          </Suspense>
           {/* Front panel with rainbow chevron slashes (facing +Z toward room) */}
           <mesh position={[0, 0, 0.292]}>
             <planeGeometry args={[0.31, 0.62]} />
@@ -1470,16 +1686,16 @@ function BedroomLabWorld({
           </mesh>
         </group>
 
-        {/* Mousepad, White RGB Keyboard, White Sculpted RGB Gaming Mouse, Notebook, Water Bottle, Desk Lamp */}
+        {/* Mousepad + Blender GLB sculpted Keyboard & ergonomic RGB Gaming Mouse */}
         <RoundedBox args={[0.92, 0.01, 0.36]} radius={0.004} position={[-0.25, 0.818, 0.18]}>
           <meshStandardMaterial color="#334155" roughness={0.9} />
         </RoundedBox>
-        {/* White full-size RGB keyboard */}
-        <group position={[-0.32, 0.835, 0.18]}>
-          <RoundedBox args={[0.5, 0.026, 0.18]} radius={0.008} castShadow>
-            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
-          </RoundedBox>
-          <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <group position={[0, 0.822, 0.18]}>
+          <Suspense fallback={null}>
+            <BlenderModel url="/models/peripherals.glb" />
+          </Suspense>
+          {/* Live backlit RGB keycap top surface on the Blender keyboard chassis */}
+          <mesh position={[-0.32, 0.029, 0]} rotation={[-Math.PI / 2 - 0.04, 0, 0]}>
             <planeGeometry args={[0.48, 0.165]} />
             <meshStandardMaterial
               map={textures.keyboardTex}
@@ -1490,82 +1706,14 @@ function BedroomLabWorld({
             />
           </mesh>
         </group>
-        {/* White sculpted RGB gaming mouse */}
-        <group position={[0.07, 0.836, 0.18]}>
-          <RoundedBox args={[0.078, 0.028, 0.125]} radius={0.014} castShadow>
-            <meshStandardMaterial color="#f8fafc" roughness={0.32} />
-          </RoundedBox>
-          {/* Pink/cyan RGB side accent strips */}
-          <mesh position={[-0.04, 0.0, 0.0]}>
-            <boxGeometry args={[0.005, 0.01, 0.09]} />
-            <meshStandardMaterial color="#f472b6" emissive="#f472b6" emissiveIntensity={1.6} toneMapped={false} />
-          </mesh>
-          <mesh position={[0.04, 0.0, 0.0]}>
-            <boxGeometry args={[0.005, 0.01, 0.09]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={1.6} toneMapped={false} />
-          </mesh>
-          {/* Glowing RGB scroll wheel */}
-          <mesh position={[0, 0.015, -0.025]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.012, 0.012, 0.012, 10]} />
-            <meshStandardMaterial color="#c084fc" emissive="#c084fc" emissiveIntensity={1.5} toneMapped={false} />
-          </mesh>
-        </group>
-        <RoundedBox args={[0.24, 0.02, 0.3]} radius={0.005} position={[-1.45, 0.822, 0.18]} rotation={[0, 0.2, 0]}>
-          <meshStandardMaterial color="#f8fafc" />
-        </RoundedBox>
-        {/* Water Bottle */}
-        <mesh position={[-1.78, 0.94, 0.12]} castShadow>
-          <cylinderGeometry args={[0.048, 0.048, 0.26, 12]} />
-          <meshStandardMaterial color="#7fe7ff" roughness={0.3} />
-        </mesh>
-        {/* Desk Lamp */}
-        <mesh position={[1.05, 1.02, -0.25]} rotation={[0.15, 0, -0.2]}>
-          <cylinderGeometry args={[0.016, 0.016, 0.44, 8]} />
-          <meshStandardMaterial color="#e2e8f0" />
-        </mesh>
-        <mesh position={[0.98, 1.22, -0.2]}>
-          <sphereGeometry args={[0.045, 10, 10]} />
-          <meshStandardMaterial color="#fffbeb" emissive="#fde68a" emissiveIntensity={1.5} toneMapped={false} />
-        </mesh>
+        {/* Warm practical glow from Blender architect desk lamp */}
+        <pointLight position={[0.93, 1.15, -0.17]} intensity={isLight ? 0.35 : 0.7} distance={2.4} color="#fde68a" />
 
-        {/* Ergonomic Mesh Office Chair (rotated ~25 deg toward desk, #5a6480 mesh) */}
+        {/* Ergonomic Mesh Office Chair (Blender GLB — rotated ~25 deg toward desk) */}
         <group position={[-0.25, 0, 1.08]} rotation={[0, 0.44, 0]}>
-          {[0, 1, 2, 3, 4].map((idx) => {
-            const ang = (idx * Math.PI * 2) / 5;
-            return (
-              <group key={idx}>
-                <mesh position={[Math.cos(ang) * 0.2, 0.06, Math.sin(ang) * 0.2]} rotation={[0, -ang, 0]}>
-                  <boxGeometry args={[0.28, 0.03, 0.04]} />
-                  <meshStandardMaterial color="#e2e8f0" metalness={0.75} roughness={0.25} />
-                </mesh>
-                <mesh position={[Math.cos(ang) * 0.3, 0.03, Math.sin(ang) * 0.3]} rotation={[Math.PI / 2, 0, 0]}>
-                  <cylinderGeometry args={[0.028, 0.028, 0.024, 10]} />
-                  <meshStandardMaterial color="#475569" />
-                </mesh>
-              </group>
-            );
-          })}
-          <mesh position={[0, 0.25, 0]}>
-            <cylinderGeometry args={[0.038, 0.042, 0.38, 12]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
-          </mesh>
-          <RoundedBox args={[0.56, 0.095, 0.54]} radius={0.032} position={[0, 0.46, 0]} castShadow>
-            <meshStandardMaterial color="#5a6480" roughness={0.75} />
-          </RoundedBox>
-          <RoundedBox args={[0.52, 0.72, 0.085]} radius={0.032} position={[0, 0.87, 0.23]} rotation={[-0.08, 0, 0]} castShadow>
-            <meshStandardMaterial color="#5a6480" roughness={0.78} />
-          </RoundedBox>
-          {/* Headrest */}
-          <RoundedBox args={[0.32, 0.16, 0.08]} radius={0.025} position={[0, 1.32, 0.26]} castShadow>
-            <meshStandardMaterial color="#6a7594" roughness={0.72} />
-          </RoundedBox>
-          {/* Armrests */}
-          <RoundedBox args={[0.075, 0.04, 0.32]} radius={0.014} position={[-0.28, 0.66, 0.04]}>
-            <meshStandardMaterial color="#64748b" />
-          </RoundedBox>
-          <RoundedBox args={[0.075, 0.04, 0.32]} radius={0.014} position={[0.28, 0.66, 0.04]}>
-            <meshStandardMaterial color="#64748b" />
-          </RoundedBox>
+          <Suspense fallback={null}>
+            <BlenderModel url="/models/chair.glb" />
+          </Suspense>
         </group>
       </group>
 
@@ -1591,66 +1739,13 @@ function BedroomLabWorld({
           />
         </group>
 
-        {/* Main matte dark cabinet chassis */}
-        <RoundedBox args={[0.98, 2.02, 0.72]} radius={0.025} position={[0, 1.01, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#1f2430" metalness={0.42} roughness={0.48} />
-        </RoundedBox>
-
-        {/* High-detail front face texture (louver vent, 8 GPU blades, cables, blue LCD) */}
-        <mesh position={[0, 1.01, 0.365]}>
-          <planeGeometry args={[0.9, 1.92]} />
-          <meshStandardMaterial
-            map={textures.gpuRackTex}
-            emissive="#ffffff"
-            emissiveMap={textures.gpuRackTex}
-            emissiveIntensity={hovered === "experience" ? 0.52 : 0.28}
-            roughness={0.45}
-            metalness={0.2}
-          />
-        </mesh>
-
-        {/* Vertical silver/white liquid-cooling manifolds on left & right sides */}
-        <mesh position={[-0.41, 0.96, 0.382]} castShadow>
-          <boxGeometry args={[0.042, 1.48, 0.036]} />
-          <meshStandardMaterial color="#d8dee9" metalness={0.75} roughness={0.25} />
-        </mesh>
-        <mesh position={[0.41, 0.96, 0.382]} castShadow>
-          <boxGeometry args={[0.042, 1.48, 0.036]} />
-          <meshStandardMaterial color="#d8dee9" metalness={0.75} roughness={0.25} />
-        </mesh>
-
-        {/* 3D horizontal blade trim bars + alternating red/blue manifold fittings */}
-        {[0.38, 0.54, 0.7, 0.86, 1.02, 1.18, 1.34, 1.5].map((by, idx) => (
-          <group key={idx} position={[0, by, 0.376]}>
-            {/* Brushed silver blade lip */}
-            <mesh>
-              <boxGeometry args={[0.72, 0.036, 0.02]} />
-              <meshStandardMaterial color="#b6becb" metalness={0.65} roughness={0.3} />
-            </mesh>
-            {/* Left/right red (warm) & blue (cold) quick-disconnect couplings */}
-            <mesh position={[-0.41, 0.014, 0.018]}>
-              <boxGeometry args={[0.028, 0.022, 0.02]} />
-              <meshStandardMaterial color={idx % 2 === 0 ? "#ef4444" : "#3b82f6"} roughness={0.35} />
-            </mesh>
-            <mesh position={[0.41, 0.014, 0.018]}>
-              <boxGeometry args={[0.028, 0.022, 0.02]} />
-              <meshStandardMaterial color={idx % 2 === 0 ? "#3b82f6" : "#ef4444"} roughness={0.35} />
-            </mesh>
-            {/* Glowing cyan/green status LED */}
-            <mesh position={[-0.31, 0, 0.016]}>
-              <sphereGeometry args={[0.011, 8, 8]} />
-              <meshStandardMaterial
-                color={idx % 2 === 0 ? "#22d3ee" : "#4ade80"}
-                emissive={idx % 2 === 0 ? "#22d3ee" : "#4ade80"}
-                emissiveIntensity={hovered === "experience" ? 2.0 : 1.4}
-                toneMapped={false}
-              />
-            </mesh>
-          </group>
-        ))}
+        {/* Blender GLB Enterprise liquid-cooled GPU Cluster rack */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/gpu_stack.glb" />
+        </Suspense>
 
         {/* Bottom glowing blue LCD status screen */}
-        <mesh position={[-0.12, 0.21, 0.382]}>
+        <mesh position={[-0.12, 0.21, 0.39]}>
           <planeGeometry args={[0.21, 0.12]} />
           <meshStandardMaterial
             color="#38bdf8"
@@ -1661,7 +1756,7 @@ function BedroomLabWorld({
         </mesh>
 
         {/* Top blinking status LED */}
-        <mesh ref={gpuLedRef} position={[0.38, 1.92, 0.378]}>
+        <mesh ref={gpuLedRef} position={[0.38, 1.94, 0.385]}>
           <sphereGeometry args={[0.02, 8, 8]} />
           <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={1.5} toneMapped={false} />
         </mesh>
@@ -1673,32 +1768,10 @@ function BedroomLabWorld({
         <LedStrip position={[-1.08, 0.14, 0]} args={[0.03, 0.04, 2.35]} color={palette.lavender} intensity={1.35} isLight={isLight} />
         <LedStrip position={[0, 0.14, 1.24]} args={[2.15, 0.04, 0.03]} color={palette.cyan} intensity={1.35} isLight={isLight} />
 
-        {/* Grey frame */}
-        <RoundedBox args={[2.22, 0.34, 2.55]} radius={0.04} position={[0, 0.22, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#64748b" roughness={0.7} />
-        </RoundedBox>
-        {/* Headboard against back wall */}
-        <RoundedBox args={[2.24, 1.05, 0.14]} radius={0.04} position={[0, 0.65, -1.25]} castShadow>
-          <meshStandardMaterial color="#64748b" roughness={0.72} />
-        </RoundedBox>
-        {/* Puffy white quilted duvet */}
-        <RoundedBox args={[2.12, 0.36, 2.38]} radius={0.12} position={[0, 0.54, 0.04]} castShadow receiveShadow>
-          <meshStandardMaterial map={textures.duvet} roughness={0.88} />
-        </RoundedBox>
-        {/* Grey folded throw blanket across foot */}
-        <RoundedBox args={[2.16, 0.12, 0.62]} radius={0.05} position={[0, 0.72, 0.85]} castShadow>
-          <meshStandardMaterial color="#64748b" roughness={0.9} />
-        </RoundedBox>
-        {/* 3 Pillows */}
-        <RoundedBox args={[0.78, 0.18, 0.44]} radius={0.08} position={[-0.56, 0.79, -0.88]} rotation={[0.18, 0, 0]} castShadow>
-          <meshStandardMaterial color="#f8fafc" roughness={0.85} />
-        </RoundedBox>
-        <RoundedBox args={[0.78, 0.18, 0.44]} radius={0.08} position={[0.56, 0.79, -0.88]} rotation={[0.18, 0, 0]} castShadow>
-          <meshStandardMaterial color="#f8fafc" roughness={0.85} />
-        </RoundedBox>
-        <RoundedBox args={[0.58, 0.16, 0.36]} radius={0.07} position={[0, 0.84, -0.68]} rotation={[0.25, 0, 0]} castShadow>
-          <meshStandardMaterial color="#64748b" roughness={0.88} />
-        </RoundedBox>
+        {/* Blender GLB tufted upholstered platform bed + quilted duvet + draped throw + 3 plump pillows */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/bed.glb" />
+        </Suspense>
       </group>
 
       {/* ═════════ STATION 3: CONTACT CONSOLE (moved to empty corner near door) -> CONTACT ═════════ */}
@@ -1724,16 +1797,13 @@ function BedroomLabWorld({
           />
         </group>
 
-        {/* Bedside console table */}
-        <RoundedBox args={[0.78, 0.62, 0.56]} radius={0.03} position={[0, 0.32, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#f8fafc" roughness={0.45} />
-        </RoundedBox>
-        <RoundedBox args={[0.82, 0.05, 0.6]} radius={0.02} position={[0, 0.64, 0]} castShadow>
-          <meshStandardMaterial color={palette.deskWood} roughness={0.55} />
-        </RoundedBox>
+        {/* Blender GLB Bedside console table + aluminum tablet dock */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/contact_console.glb" />
+        </Suspense>
 
         {/* Tilted Tablet */}
-        <group position={[0, 0.77, -0.02]} rotation={[-0.42, 0, 0]}>
+        <group position={[0, 0.81, -0.02]} rotation={[-0.42, 0, 0]}>
           <RoundedBox args={[0.42, 0.28, 0.025]} radius={0.01} castShadow>
             <meshStandardMaterial color="#2b3344" />
           </RoundedBox>
@@ -1779,27 +1849,18 @@ function BedroomLabWorld({
           />
         </group>
 
-        {/* Cabinet body */}
-        <RoundedBox args={[0.92, 1.98, 0.72]} radius={0.03} position={[0, 0.99, 0]} castShadow receiveShadow>
-          <meshStandardMaterial color="#1a2030" roughness={0.48} metalness={0.3} />
-        </RoundedBox>
-        {/* Side neon trim strips */}
-        <mesh position={[-0.465, 1.0, 0.22]}>
-          <boxGeometry args={[0.02, 1.82, 0.03]} />
-          <meshStandardMaterial color={palette.cyan} emissive={palette.cyan} emissiveIntensity={hovered === "arcade" ? 1.9 : 1.25} toneMapped={false} />
-        </mesh>
-        <mesh position={[0.465, 1.0, 0.22]}>
-          <boxGeometry args={[0.02, 1.82, 0.03]} />
-          <meshStandardMaterial color={palette.lavender} emissive={palette.lavender} emissiveIntensity={hovered === "arcade" ? 1.9 : 1.25} toneMapped={false} />
-        </mesh>
+        {/* Blender GLB Arcade Cabinet shell (swept side panels, T-molding, coin door, bezel) */}
+        <Suspense fallback={null}>
+          <BlenderModel url="/models/arcade.glb" />
+        </Suspense>
         {/* Glowing marquee banner */}
-        <mesh position={[0, 1.82, 0.365]}>
-          <planeGeometry args={[0.8, 0.18]} />
-          <meshStandardMaterial color={palette.lavender} emissive={palette.lavender} emissiveIntensity={1.25} toneMapped={false} />
+        <mesh position={[0, 1.83, 0.402]}>
+          <planeGeometry args={[0.8, 0.19]} />
+          <meshStandardMaterial color={palette.lavender} emissive={palette.lavender} emissiveIntensity={hovered === "arcade" ? 1.55 : 1.25} toneMapped={false} />
         </mesh>
         {/* CRT Game Preview Screen */}
-        <mesh position={[0, 1.32, 0.366]}>
-          <planeGeometry args={[0.74, 0.62]} />
+        <mesh position={[0, 1.34, 0.362]}>
+          <planeGeometry args={[0.72, 0.58]} />
           <meshStandardMaterial
             map={textures.arcadeTex}
             emissive="#ffffff"
@@ -1808,25 +1869,21 @@ function BedroomLabWorld({
             toneMapped={false}
           />
         </mesh>
-        {/* Control deck shelf + joystick + arcade buttons */}
-        <RoundedBox args={[0.88, 0.08, 0.34]} radius={0.015} position={[0, 0.94, 0.44]} castShadow>
-          <meshStandardMaterial color="#252c3f" roughness={0.45} />
-        </RoundedBox>
         {/* Joystick */}
-        <mesh position={[-0.22, 1.02, 0.46]}>
+        <mesh position={[-0.22, 1.0, 0.47]}>
           <cylinderGeometry args={[0.012, 0.012, 0.1, 8]} />
           <meshStandardMaterial color="#cbd5e1" metalness={0.7} />
         </mesh>
-        <mesh position={[-0.22, 1.08, 0.46]}>
+        <mesh position={[-0.22, 1.06, 0.47]}>
           <sphereGeometry args={[0.032, 10, 10]} />
           <meshStandardMaterial color="#ec4899" emissive="#ec4899" emissiveIntensity={1.4} toneMapped={false} />
         </mesh>
         {/* Buttons */}
-        <mesh position={[0.12, 0.99, 0.46]}>
+        <mesh position={[0.12, 0.96, 0.47]}>
           <cylinderGeometry args={[0.028, 0.028, 0.02, 10]} />
           <meshStandardMaterial color="#22d3ee" emissive="#22d3ee" emissiveIntensity={1.2} toneMapped={false} />
         </mesh>
-        <mesh position={[0.24, 0.99, 0.46]}>
+        <mesh position={[0.24, 0.96, 0.47]}>
           <cylinderGeometry args={[0.028, 0.028, 0.02, 10]} />
           <meshStandardMaterial color="#4ade80" emissive="#4ade80" emissiveIntensity={1.2} toneMapped={false} />
         </mesh>
