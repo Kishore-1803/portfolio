@@ -540,7 +540,7 @@ export function createAboutWhiteboardTexture(): THREE.CanvasTexture {
   ctx.stroke();
 
   const lines = [
-    "• 4th Year B.Tech AI  |  CGPA: 8.26",
+    "• 4th Year B.Tech AI  |  CGPA: 8.31",
     "• 19 Shipped AI, ML & Full-Stack Systems",
     "• 3 Internships: DigiSignals • MuxGrow • TechZeeb",
     "• Core Focus: Hybrid LLM Routing, RAG, Kafka, Next.js, FastAPI",

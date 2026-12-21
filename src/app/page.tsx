@@ -866,7 +866,7 @@ export default function Home() {
           <div className={styles.statItem}><span className={styles.statNum}>4th</span><span className={styles.statLabel}>Year Student</span></div>
           <div className={styles.statItem}><span className={styles.statNum}>{allProjects.length}</span><span className={styles.statLabel}>Projects</span></div>
           <div className={styles.statItem}><span className={styles.statNum}>{experience.length}</span><span className={styles.statLabel}>Internships</span></div>
-          <div className={styles.statItem}><span className={styles.statNum}>8.26</span><span className={styles.statLabel}>CGPA</span></div>
+          <div className={styles.statItem}><span className={styles.statNum}>8.31</span><span className={styles.statLabel}>CGPA</span></div>
         </div>
       </section>
 
