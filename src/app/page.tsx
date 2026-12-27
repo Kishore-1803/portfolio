@@ -153,16 +153,12 @@ export default function Home() {
 
   const bookColors = theme === "light" ? lightBookColors : darkBookColors;
 
-  // Default to Isometric 3D AI Lab on capable desktop browsers; Classic on mobile/weak/reduced-motion
+  // Always open Classic View after the frosted-glass intro; keep 3D AI Lab accessible via the bottom-right button
   useLayoutEffect(() => {
     const mobile = window.innerWidth <= 768;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const supported = !mobile && !reduced && !isLowEndDevice() && checkWebGLAvailable();
     setLabSupported(supported);
-    if (supported) {
-      setViewMode("lab");
-      setTheme("light");
-    }
   }, []);
 
   // THEME EFFECT
@@ -252,102 +248,107 @@ export default function Home() {
       });
       preloaderTlRef.current = tl;
 
-      // Step 1: Card materializes — slides in with 3D rotation (max ~2s total preloader)
+      // Step 1: Card materializes — calm, cinematic arrival (~3.1s total intro)
       tl.to(qrCard, {
         opacity: 1,
         scale: 1,
         rotateX: 0,
         rotateY: 0,
-        duration: 0.35,
+        duration: 0.55,
         ease: "power3.out",
       }, 0)
+      .to(qrCode, {
+        opacity: 1,
+        duration: 0.35,
+        ease: "power2.out",
+      }, 0.08)
 
       // Step 2: QR code concentric rings populate in a wave pattern
       .to(qrRings, {
         opacity: 1,
-        duration: 0.08,
-        stagger: 0.025,
+        duration: 0.14,
+        stagger: 0.045,
         ease: "none",
-      }, 0.1)
+      }, 0.2)
 
-      // Step 3: Scan line sweeps down the QR code
+      // Step 3: Scan line sweeps smoothly down the QR code
       .to(scanLine, {
         opacity: 1,
-        duration: 0.08,
+        duration: 0.12,
         ease: "power2.out",
-      }, 0.25)
+      }, 0.42)
       .to(scanLine, {
         top: '100%',
-        duration: 0.35,
+        duration: 0.62,
         ease: "power2.inOut",
       })
       .to(scanLine, {
         opacity: 0,
-        duration: 0.1,
+        duration: 0.16,
       })
 
-      // Step 4: Card & QR edges glow on "scan complete"
+      // Step 4: Frosted card & QR edges shimmer ice-cyan on "scan complete"
       .to(qrCard, {
-        boxShadow: '0 0 40px rgba(0, 243, 255, 0.5), 0 0 80px rgba(0, 243, 255, 0.2), inset 0 0 30px rgba(0, 243, 255, 0.05)',
-        borderColor: 'rgba(0, 243, 255, 0.6)',
-        duration: 0.15,
+        boxShadow: '0 0 44px rgba(127, 231, 255, 0.36), 0 0 90px rgba(127, 231, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+        borderColor: 'rgba(127, 231, 255, 0.58)',
+        duration: 0.28,
         ease: "power2.out",
-      }, 0.55)
+      }, 1.02)
       .to(qrCode, {
-        boxShadow: '0 0 30px rgba(0, 243, 255, 0.4), 0 0 60px rgba(0, 243, 255, 0.15)',
-        borderColor: 'rgba(0, 243, 255, 0.5)',
-        duration: 0.15,
+        boxShadow: '0 0 28px rgba(127, 231, 255, 0.35), 0 0 60px rgba(127, 231, 255, 0.14)',
+        borderColor: 'rgba(127, 231, 255, 0.5)',
+        duration: 0.28,
         ease: "power2.out",
       }, "<")
 
-      // Step 5: Card fades out and QR zooms in
+      // Step 5: Card fades out and QR zooms through
       .to(qrCard, {
         opacity: 0,
-        scale: 0.85,
-        duration: 0.25,
+        scale: 0.88,
+        duration: 0.42,
         ease: "power2.in",
-      }, 0.72)
+      }, 1.38)
       .to(qrCode, {
         scale: 15,
         z: 800,
         rotateX: -5,
         opacity: 0,
-        duration: 0.45,
+        duration: 0.65,
         ease: "power2.in",
-      }, 0.75)
+      }, 1.42)
 
-      // Step 6: Name reveal
+      // Step 6: Name reveal with brief readable hold
       .to(nameReveal, {
         opacity: 1,
         duration: 0.01,
-      }, 1.05)
+      }, 1.82)
       .to(nameLetters, {
         opacity: 1,
         y: 0,
         scale: 1,
-        duration: 0.25,
+        duration: 0.38,
         stagger: {
-          each: 0.018,
+          each: 0.032,
           from: "center",
         },
-        ease: "back.out(1.7)",
-      }, 1.06)
+        ease: "back.out(1.6)",
+      }, 1.84)
       .to(nameReveal, {
-        textShadow: '0 0 30px rgba(0, 243, 255, 0.6), 0 0 60px rgba(0, 243, 255, 0.3)',
-        duration: 0.18,
+        textShadow: '0 0 28px rgba(127, 231, 255, 0.45), 0 0 60px rgba(127, 231, 255, 0.2)',
+        duration: 0.3,
         ease: "power2.out",
-      }, 1.32)
+      }, 2.28)
       .to(nameReveal, {
-        scale: 2.5,
+        scale: 2.2,
         opacity: 0,
         ...(isMobileViewport ? {} : { filter: 'blur(16px)' }),
-        duration: 0.32,
+        duration: 0.48,
         ease: "power3.in",
-      }, 1.55)
+      }, 2.65)
 
-      // Step 7: Hide preloader overlay & mark session seen
-      .set(preloaderRef.current, { display: "none" }, 1.87)
-      .addLabel('heroEntrance', 1.87)
+      // Step 7: Hide preloader overlay & reveal Classic View hero
+      .set(preloaderRef.current, { display: "none" }, 3.13)
+      .addLabel('heroEntrance', 3.13)
 
       // ── Step 10: Grand Hero Entrance ──
       // Nav slides down
@@ -358,49 +359,37 @@ export default function Home() {
         ease: "power3.out",
       }, "-=0.5")
 
-      // "I'M KISHORE BALAJI" intro text rises up
-      .from(`.${styles.heroIntro}`, {
-        y: 30,
+      // Hero headline lockup rises smoothly into view
+      .from(`.${styles.hugeText}`, {
+        y: 36,
         opacity: 0,
-        duration: 0.8,
+        duration: 0.9,
         ease: "power3.out",
-      }, "-=0.6")
+      }, "-=0.7")
 
-      // "PRODUCTION AI & WEB SYSTEMS." wrapper — skip blur filter on mobile
-      .from(`.${styles.heroTextWrapper}`, {
-        scale: 0.3,
+      // Subtitle glides up
+      .from(`.${styles.heroSub}`, {
+        y: 24,
         opacity: 0,
-        y: 60,
-        ...(isMobileViewport ? {} : { filter: 'blur(20px)', clearProps: "filter" }),
-        duration: 1.4,
-        ease: "expo.out",
-      }, "-=0.5")
-
-      // Corner marks expand outward from center
-      .from(`.${styles.cornerMark}`, {
-        scale: 0,
-        opacity: 0,
-        duration: 0.8,
-        ease: "back.out(2)",
-        stagger: 0.08,
-      }, "-=1.0")
-
-      // Orbit ring spins in
-      .from(heroOrbitRef.current, {
-        scale: 0,
-        opacity: 0,
-        rotation: -180,
-        duration: 1.4,
+        duration: 0.75,
         ease: "power3.out",
-      }, "-=1.2")
+      }, "-=0.65")
 
-      // Scroll indicator bounces in
-      .from(`.${styles.scrollIndicator}`, {
-        y: 20,
+      // CTA buttons fade in cleanly
+      .from(`.${styles.heroCtas}`, {
+        y: 18,
         opacity: 0,
-        duration: 0.8,
-        ease: "back.out(1.7)",
-      }, "-=0.6");
+        duration: 0.65,
+        ease: "power3.out",
+      }, "-=0.55")
+
+      // Bottom-center scroll cue appears gently
+      .from(`.${styles.heroScrollCue}`, {
+        y: 14,
+        opacity: 0,
+        duration: 0.7,
+        ease: "power2.out",
+      }, "-=0.45");
 
       if (introSeen) {
         tl.seek('heroEntrance');
@@ -805,47 +794,44 @@ export default function Home() {
       </div>
 
       <header className={styles.heroSection}>
-        <HeroSceneWrapper theme={theme} />
-        <div className={styles.heroContent}>
-          <p className={styles.heroIntro}>KISHORE BALAJI • AI &amp; FULL-STACK ENGINEER</p>
-          <div className={styles.heroTextWrapper}>
-            {/* Orbit ring behind the text */}
-            <div ref={heroOrbitRef} className={styles.heroOrbit}>
-              <div className={styles.orbitDot} style={{ '--orbit-angle': '0deg' } as React.CSSProperties}></div>
-              <div className={styles.orbitDot} style={{ '--orbit-angle': '90deg' } as React.CSSProperties}></div>
-              <div className={styles.orbitDot} style={{ '--orbit-angle': '180deg' } as React.CSSProperties}></div>
-              <div className={styles.orbitDot} style={{ '--orbit-angle': '270deg' } as React.CSSProperties}></div>
-            </div>
-            {/* Decorative corner marks */}
-            <div className={`${styles.cornerMark} ${styles.cornerTL}`}></div>
-            <div className={`${styles.cornerMark} ${styles.cornerTR}`}></div>
-            <div className={`${styles.cornerMark} ${styles.cornerBL}`}></div>
-            <div className={`${styles.cornerMark} ${styles.cornerBR}`}></div>
+        <img
+          src="/images/hero-neural-prism.webp"
+          alt=""
+          aria-hidden="true"
+          className={styles.heroBgMedia}
+          fetchPriority="high"
+        />
+        <div className={styles.heroScrim} aria-hidden="true" />
+        <div className={styles.heroInner}>
+          <div className={styles.heroLeftLockup}>
             <h1 ref={heroTextRef} className={styles.hugeText}>
-              PRODUCTION AI<br />&amp; WEB SYSTEMS.
+              Hey, I&apos;m Kishore.
             </h1>
+            <p className={styles.heroSub}>
+              Code meets AI.
+            </p>
+            <div className={styles.heroCtas}>
+              <a
+                href="#work"
+                className={styles.primaryCta}
+                onClick={(e) => handleNavClick(e, 'work')}
+              >
+                Explore Projects →
+              </a>
+              <a
+                href="/Resume.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.secondaryCta}
+              >
+                View Resume ↗
+              </a>
+            </div>
           </div>
-          <p className={styles.heroSub}>
-            Architecting hybrid LLM gateways, event-driven Kafka pipelines, and high-throughput Next.js / FastAPI products.
-          </p>
-          <div className={styles.heroCtas}>
-            <a
-              href="#work"
-              className={styles.primaryCta}
-              onClick={(e) => handleNavClick(e, 'work')}
-            >
-              Explore Projects →
-            </a>
-            <a
-              href="/Resume.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.secondaryCta}
-            >
-              View Resume ↗
-            </a>
-          </div>
-          <div className={styles.scrollIndicator}>SCROLL TO EXPLORE</div>
+        </div>
+        <div className={styles.heroScrollCue} aria-hidden="true">
+          <span>Scroll</span>
+          <span className={styles.heroScrollLine} />
         </div>
       </header>
 
