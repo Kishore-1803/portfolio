@@ -6,7 +6,8 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import Lenis from "@studio-freight/lenis";
-import { FiSun, FiMoon, FiGithub, FiExternalLink } from "react-icons/fi";
+import { FiSun, FiMoon, FiGithub, FiExternalLink, FiLinkedin, FiMail } from "react-icons/fi";
+import { SiLeetcode } from "react-icons/si";
 import {
   aiProjects,
   systemsProjects,
@@ -1102,10 +1103,18 @@ export default function Home() {
           <button type="submit" className={styles.submitBtn}>SEND MESSAGE</button>
         </form>
         <div className={styles.socialRow}>
-          <a href="https://github.com/Kishore-1803" target="_blank" className={styles.socialBtn}>GITHUB</a>
-          <a href="https://www.linkedin.com/in/kishore-balaji-081168292/" target="_blank" className={styles.socialBtn}>LINKEDIN</a>
-          <a href="https://leetcode.com/u/kishore_balaji_03/" target="_blank" className={styles.socialBtn}>LEETCODE</a>
-          <a href="mailto:contact@kishore.dev" className={styles.socialBtn}>EMAIL</a>
+          <a href="https://github.com/Kishore-1803" target="_blank" rel="noopener noreferrer" className={styles.socialBtn}>
+            <FiGithub aria-hidden="true" /> GITHUB
+          </a>
+          <a href="https://www.linkedin.com/in/kishore-balaji-081168292/" target="_blank" rel="noopener noreferrer" className={styles.socialBtn}>
+            <FiLinkedin aria-hidden="true" /> LINKEDIN
+          </a>
+          <a href="https://leetcode.com/u/kishore_balaji_03/" target="_blank" rel="noopener noreferrer" className={styles.socialBtn}>
+            <SiLeetcode aria-hidden="true" /> LEETCODE
+          </a>
+          <a href="mailto:contact@kishore.dev" className={styles.socialBtn}>
+            <FiMail aria-hidden="true" /> EMAIL
+          </a>
         </div>
         <div style={{ marginTop: '4rem', opacity: 0.3, fontSize: '0.8rem' }}>
           © 2026 KISHORE BALAJI. SYSTEM OPERATIONAL.

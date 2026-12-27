@@ -2406,26 +2406,40 @@
 }
 
 .socialRow {
-  margin-top: 4rem;
+  margin-top: var(--space-6);
   display: flex;
-  gap: 2rem;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   justify-content: center;
 }
 
 .socialBtn {
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono), monospace;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
   color: var(--text-main);
   text-decoration: none;
-  border: 1px solid var(--border-dim);
-  padding: 0.8rem 1.5rem;
-  border-radius: 50px;
+  background: var(--glass-1);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular);
+  backdrop-filter: var(--glass-blur-sm);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  padding: 12px var(--space-3);
+  border-radius: 999px;
   text-transform: uppercase;
-  transition: all 0.3s;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .socialBtn:hover {
-  background: var(--text-main);
-  color: var(--bg-main);
+  transform: translateY(-2px);
+  background: var(--glass-2);
+  border-color: color-mix(in srgb, var(--accent-cyan) 45%, transparent);
+  color: var(--accent-cyan);
+  box-shadow: var(--glass-shadow-hover);
 }
 
 /* RESET LEGACY */
