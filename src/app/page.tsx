@@ -726,8 +726,17 @@ export default function Home() {
 
       <nav className={styles.navContainer}>
         <div className={styles.navLogo}>
-          <h2 className={styles.headerName}>KISHORE</h2>
-          <span className={styles.headerRole}>AI & FULL-STACK</span>
+          <span className={styles.kbMonogram} aria-label="Kishore Balaji">
+            <img
+              src="/images/kb-logo.png"
+              alt="KB"
+              className={styles.kbLogoImg}
+            />
+          </span>
+          <span className={styles.openWorkPill}>
+            <span className={styles.openWorkDot} aria-hidden="true" />
+            <span>Open to work</span>
+          </span>
         </div>
 
         {/* Desktop nav links */}
