@@ -228,6 +228,21 @@ export const aiProjects: Project[] = [
     tech: ["Python", "PyTorch", "OpenCV", "Grad-CAM", "Medical Imaging"],
     link: "https://github.com/Kishore-1803/Explainable-Polyp-Segmentation-Using-Attention-U-Net",
   },
+  {
+    id: "20",
+    title: "GREENROUTE",
+    fullName: "GreenRoute Negotiator - Multi-Agent Trip Planner",
+    category: "Multi-Agent AI",
+    desc: "A multi-agent trip planner for Indian cities that compares car, two-wheeler, cycle, bus, metro, and shared car on door-to-door time, cost, and CO₂ — where deterministic rules pick the winner and four specialist agents negotiate transparently.",
+    features: [
+      "Four specialist agents (Speed, Cost, Eco, Comfort) debating in two rounds",
+      "Deterministic scoring engine with LLM narration — never hallucinated winners",
+      "Learns user priorities dynamically with traffic surge re-checks",
+      "Privacy-first ride sharing across web (React 19) and mobile (Expo)",
+    ],
+    tech: ["Python", "FastAPI", "React 19", "Expo", "PostgreSQL"],
+    link: "https://github.com/Kishore-1803/Green-Route-Negotiator",
+  },
 ];
 
 // Shelf 2: Systems / Web / Tools
