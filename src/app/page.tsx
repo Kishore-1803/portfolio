@@ -6,7 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import Lenis from "@studio-freight/lenis";
-import { FiSun, FiMoon, FiGithub, FiExternalLink, FiLinkedin, FiMail } from "react-icons/fi";
+import { FiGithub, FiExternalLink, FiLinkedin, FiMail } from "react-icons/fi";
 import { SiLeetcode } from "react-icons/si";
 import {
   aiProjects,
@@ -739,17 +739,6 @@ export default function Home() {
           <a href="#work" className={styles.navLink} onClick={(e) => handleNavClick(e, 'work')}>Work</a>
           <a href="#contact" className={styles.navLink} onClick={(e) => handleNavClick(e, 'contact')}>Contact</a>
           <a href="/Resume.pdf" target="_blank" className={styles.navLink}>Resume</a>
-          <button
-            type="button"
-            className={styles.themeToggle}
-            onClick={() => setTheme(prev => prev === "dark" ? "light" : "dark")}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            aria-pressed={theme === "light"}
-          >
-            <div className={styles.toggleKnob} style={{ transform: `translateX(${theme === 'dark' ? 0 : 30}px)` }}>
-              {theme === "dark" ? <FiMoon className={styles.toggleIcon} /> : <FiSun className={styles.toggleIcon} />}
-            </div>
-          </button>
         </div>
 
         {/* Mobile hamburger */}
@@ -792,19 +781,6 @@ export default function Home() {
               </a>
             );
           })}
-          <div className={styles.overlayTheme}>
-            <button
-              type="button"
-              className={styles.themeToggle}
-              onClick={() => setTheme(prev => prev === "dark" ? "light" : "dark")}
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-              aria-pressed={theme === "light"}
-            >
-              <div className={styles.toggleKnob} style={{ transform: `translateX(${theme === 'dark' ? 0 : 30}px)` }}>
-                {theme === "dark" ? <FiMoon className={styles.toggleIcon} /> : <FiSun className={styles.toggleIcon} />}
-              </div>
-            </button>
-          </div>
         </div>
       </div>
 
