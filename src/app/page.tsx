@@ -359,12 +359,13 @@ export default function Home() {
         ease: "power3.out",
       }, "-=0.5")
 
-      // Hero headline lockup rises smoothly into view
-      .from(`.${styles.hugeText}`, {
-        y: 36,
+      // Hero lockup rises smoothly into view (animate wrapper so it never collides with heroTextRef scroll parallax)
+      .from(`.${styles.heroLeftLockup}`, {
+        y: 32,
         opacity: 0,
         duration: 0.9,
         ease: "power3.out",
+        clearProps: "transform,opacity",
       }, "-=0.7")
 
       // Subtitle glides up
@@ -396,12 +397,25 @@ export default function Home() {
         tl.play();
       }
 
-      // ── Scroll-based parallax (desktop only; skip scrub parallax on mobile) ──
-      if (!isMobileViewport) {
-        gsap.to(heroTextRef.current, {
-          scrollTrigger: { trigger: document.body, start: "top top", end: "100vh top", scrub: 1 },
-          y: -150, opacity: 0, scale: 1.1
-        });
+      // ── Scroll-based parallax (explicit fromTo so returning to top ALWAYS restores opacity: 1) ──
+      if (!isMobileViewport && heroTextRef.current) {
+        gsap.fromTo(
+          heroTextRef.current,
+          { y: 0, opacity: 1, scale: 1 },
+          {
+            y: -120,
+            opacity: 0,
+            scale: 1.06,
+            ease: "none",
+            immediateRender: false,
+            scrollTrigger: {
+              trigger: `.${styles.heroSection}`,
+              start: "top top",
+              end: "bottom top",
+              scrub: 0.6,
+            },
+          }
+        );
       }
 
       // Lazily register below-the-fold ScrollTriggers on first scroll/pointerdown
