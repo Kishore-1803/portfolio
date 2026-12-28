@@ -162,10 +162,14 @@ export default function Home() {
     setLabSupported(supported);
   }, []);
 
-  // THEME EFFECT
+  // THEME & VIEW EFFECT
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-view', viewMode);
+  }, [viewMode]);
 
   // MODAL ESCAPE & FOCUS MANAGEMENT
   useEffect(() => {

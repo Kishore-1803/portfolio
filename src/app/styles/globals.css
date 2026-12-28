@@ -199,9 +199,9 @@ h6 {
 }
 
 @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-view="lab"]) *,
+  html:not([data-view="lab"]) *::before,
+  html:not([data-view="lab"]) *::after {
     cursor: none !important;
   }
 }
