@@ -1502,107 +1502,133 @@
   perspective: 1200px;
 }
 
-/* Minimal shelf board */
+/* Minimal architectural frosted-glass shelf ledge */
 .shelfBoard {
   width: 100%;
-  height: 14px;
+  height: 16px;
   background: linear-gradient(180deg,
-      var(--shelf-front) 0%,
-      var(--shelf-bottom) 100%);
-  border-radius: 0 0 3px 3px;
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(18, 24, 38, 0.85) 55%,
+      rgba(8, 12, 20, 0.96) 100%);
+  border: 1px solid var(--glass-border);
+  border-top: 1px solid rgba(127, 231, 255, 0.35);
+  border-radius: 4px 4px 8px 8px;
   box-shadow:
-    0 4px 16px var(--shelf-shadow),
-    0 1px 3px var(--shelf-shadow),
-    inset 0 1px 0 var(--shelf-inset);
+    0 18px 38px rgba(0, 0, 0, 0.52),
+    0 -2px 24px rgba(127, 231, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   position: relative;
-  margin-bottom: 3rem;
+  margin-bottom: var(--space-8);
 }
 
 .shelfBoard::before {
   content: '';
   position: absolute;
-  top: -3px;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(180deg, var(--shelf-top), var(--shelf-front));
-  border-radius: 2px 2px 0 0;
+  top: -1px;
+  left: 6%;
+  right: 6%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(127, 231, 255, 0.65), rgba(185, 166, 255, 0.45), transparent);
 }
 
 
-/* ── BOOK CONTAINER (wrapper for perspective) ── */
+/* ── BOOK CONTAINER (wrapper for perspective + organic height rhythm) ── */
 .bookContainer {
   position: relative;
-  width: 80px;
-  height: 260px;
+  width: 78px;
+  height: 262px;
   perspective: 1200px;
-  margin: 0 3px;
-  flex-shrink: 0;
+  margin: 0 4px;
   flex-shrink: 0;
 }
+
+.bookContainer:nth-child(2n) .book { height: 248px; margin-top: 14px; }
+.bookContainer:nth-child(3n) .book { height: 274px; margin-top: -12px; }
+.bookContainer:nth-child(4n) .book { height: 256px; margin-top: 6px; }
+.bookContainer:nth-child(5n) .book { height: 268px; margin-top: -6px; }
 
 /* end .bookContainer */
 
 /* ── THE BOOK (3D transform container) ── */
 .book {
   position: relative;
-  width: 80px;
-  height: 260px;
+  width: 78px;
+  height: 262px;
   transform-style: preserve-3d;
   cursor: pointer;
-  transition: transform 0.15s ease;
-  border-radius: 4px;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease;
+  border-radius: 6px 4px 4px 6px;
 }
 
 .book:hover {
-  transform: translateY(-14px) scale(1.05) rotateY(-8deg);
+  transform: translateY(-18px) scale(1.04) rotateY(-10deg);
   z-index: 10;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.55);
 }
 
 .book:hover .bookSpine {
-  box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4), inset -1px 0 3px rgba(0, 0, 0, 0.15);
+  border-color: rgba(127, 231, 255, 0.48);
+  box-shadow:
+    6px 0 22px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 18px rgba(127, 231, 255, 0.16);
 }
 
-/* Book spine (visible face) */
+/* Tactile curved hardcover spine */
 .bookSpine {
   width: 100%;
   height: 100%;
-  background: linear-gradient(180deg,
-      color-mix(in srgb, var(--book-color) 100%, white 10%),
-      var(--book-color),
-      color-mix(in srgb, var(--book-color) 90%, black));
-  border-radius: 3px 0 0 3px;
+  background:
+    linear-gradient(90deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.05) 18%,
+      transparent 48%,
+      rgba(0, 0, 0, 0.16) 86%,
+      rgba(0, 0, 0, 0.34) 100%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--book-color) 92%, white 12%) 0%,
+      var(--book-color) 55%,
+      color-mix(in srgb, var(--book-color) 82%, black) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left-color: rgba(255, 255, 255, 0.24);
+  border-radius: 6px 2px 2px 6px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: 18px 6px;
+  padding: 20px 6px;
   position: relative;
   overflow: hidden;
-  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.25), inset -1px 0 3px rgba(0, 0, 0, 0.1);
-  transition: box-shadow 0.35s ease;
+  box-shadow:
+    2px 0 10px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset -2px 0 6px rgba(0, 0, 0, 0.2);
+  transition: box-shadow 0.28s ease, border-color 0.28s ease;
 }
 
+/* Crisp embossed vertical binding groove on spine edge */
 .bookSpine::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.08) 100%);
+  top: 0;
+  bottom: 0;
+  left: 10px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.22), rgba(255, 255, 255, 0.12));
   pointer-events: none;
 }
 
+/* Delicate embossed top & bottom foil bands */
 .bookSpine::after {
   content: '';
   position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 55%;
-  height: 1px;
-  background: var(--spine-line);
-  /* Push the second line further down so it clears the enlarged text */
-  box-shadow: 0 240px 0 var(--spine-line);
+  top: 14px;
+  bottom: 14px;
+  left: 18px;
+  right: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
 }
 
 
@@ -1610,12 +1636,12 @@
   writing-mode: vertical-rl;
   text-orientation: mixed;
   font-family: var(--font-display), sans-serif;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--spine-title);
   text-transform: uppercase;
-  letter-spacing: 0.15em;
-  text-shadow: 0 1px 2px var(--spine-shadow);
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   flex: 1;
   display: flex;
   align-items: center;
@@ -1626,7 +1652,8 @@
 .bookSpineCategory {
   writing-mode: vertical-rl;
   text-orientation: mixed;
-  font-size: 0.52rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.5rem;
   font-weight: 500;
   color: var(--spine-category);
   text-transform: uppercase;
@@ -1641,29 +1668,31 @@
   right: -8px;
   width: 8px;
   height: 100%;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--book-color) 80%, black), color-mix(in srgb, var(--book-color) 65%, black));
-  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--book-color) 76%, black), color-mix(in srgb, var(--book-color) 58%, black));
+  border-radius: 0 3px 3px 0;
   transform-origin: left center;
   backface-visibility: hidden;
 }
 
-/* ── HOVER TOOLTIP ── */
+/* ── FROSTED LAYERED GLASS HOVER TOOLTIP ── */
 .bookTooltip {
   position: absolute;
   bottom: calc(100% + 16px);
   left: 50%;
   transform: translateX(-50%) translateY(8px);
-  width: 220px;
-  background: var(--bg-main);
-  border: 1px solid var(--border-dim);
-  border-radius: 10px;
+  width: 224px;
+  background: var(--glass-3);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-md);
+  -webkit-backdrop-filter: var(--glass-blur-md);
+  border-radius: 12px;
   padding: 14px 16px;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
   z-index: 50;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
 
 .bookTooltip::after {
@@ -2572,12 +2601,14 @@
   /* NAVIGATION - Mobile hamburger + overlay */
   .navContainer {
     padding: 1rem 5vw;
-    background: var(--bg-main);
+    background: transparent;
     align-items: center;
-    pointer-events: auto;
-    border-bottom: 1px solid var(--border-dim);
+    pointer-events: none;
+    border-bottom: none;
     height: auto;
-    position: relative;
+    position: fixed;
+    top: 0;
+    left: 0;
   }
 
   .navLinks {
@@ -3434,4 +3465,10 @@
 
 .enterLabFab:hover {
   transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+  .enterLabFab {
+    display: none !important;
+  }
 }
